@@ -7,7 +7,7 @@
  * Project: https://nomenid.org/w/plugin-pages
  */
 
-/** @var array $page @var bool $isNew @var string|null $error @var string $base */
+/** @var array $page @var bool $isNew @var string|null $error @var string $base @var bool $canDelete @var string $historyUrl @var array|null $pending */
 $actionSlug = (string)($page['action_slug'] ?? $page['slug'] ?? '');
 $action = $isNew ? $base . '/new' : $base . '/' . $actionSlug . '/edit';
 $cancel = $isNew ? $base : $base . '/' . $actionSlug;
@@ -16,11 +16,20 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
 <div class="docs-edit">
     <div class="docs-head">
         <h1><?= $isNew ? t('New page') : t('Edit page') ?></h1>
-        <a href="<?= htmlspecialchars($cancel) ?>"><?= t('Back to docs') ?></a>
+        <div class="docs-edit__links">
+            <?php if ($historyUrl !== ''): ?>
+                <a href="<?= htmlspecialchars($historyUrl) ?>"><?= t('History') ?></a>
+            <?php endif; ?>
+            <a href="<?= htmlspecialchars($cancel) ?>"><?= t('Back to docs') ?></a>
+        </div>
     </div>
 
     <?php if ($error !== null && $error !== ''): ?>
         <div class="docs-error"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
+
+    <?php if ($pending !== null): ?>
+        <div class="docs-notice"><?= t('This page has a change waiting for review. Saving again adds another version to the queue.') ?></div>
     <?php endif; ?>
 
     <form method="post" action="<?= htmlspecialchars($action) ?>" class="docs-form">
@@ -33,7 +42,7 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
 
         <div class="form-group">
             <label for="page-slug"><?= t('Address') ?></label>
-            <input id="page-slug" name="slug" value="<?= htmlspecialchars((string)($page['slug'] ?? '')) ?>" maxlength="100" pattern="[a-z0-9][a-z0-9-]*">
+            <input id="page-slug" name="slug" value="<?= htmlspecialchars((string)($page['slug'] ?? '')) ?>" maxlength="191" pattern="[a-z0-9][a-z0-9./-]*">
             <p class="form-hint"><?= t('Lowercase letters, digits, and hyphens; leave blank to generate one from the title.') ?></p>
         </div>
 
@@ -47,6 +56,11 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
             <label for="page-body"><?= t('Body') ?>（Markdown）</label>
             <textarea id="page-body" name="body" rows="22" spellcheck="false"><?= htmlspecialchars((string)($page['body'] ?? '')) ?></textarea>
             <p class="form-hint"><?= t('Supports headings, lists, code blocks, tables, links, and images; HTML is shown as text.') ?></p>
+        </div>
+
+        <div class="form-group">
+            <label for="page-note"><?= t('Edit summary') ?></label>
+            <input id="page-note" name="note" maxlength="255" placeholder="<?= htmlspecialchars(t('Optional note about this change')) ?>">
         </div>
 
         <div class="docs-form__row">
@@ -69,7 +83,7 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
         </div>
     </form>
 
-    <?php if (!$isNew): ?>
+    <?php if (!$isNew && $canDelete): ?>
         <form method="post" action="<?= htmlspecialchars($base . '/' . $actionSlug . '/delete') ?>" class="docs-delete" onsubmit="return confirm('<?= $confirm ?>');">
             <?= \Nomen\Src\Csrf::field() ?>
             <button type="submit" class="btn btn-danger"><?= t('Delete') ?></button>

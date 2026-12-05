@@ -21,11 +21,36 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 
 ## 谁能编辑
 
-只有管理员。编辑入口在文档页右上角的「编辑」，新建入口在 `/w` 列表页。草稿只有管理员看得到。
+默认只有管理员。要放开给所有登录用户，或者允许匿名编辑，在 `config/plugins/pages.json` 里改：
+
+```json
+{
+    "editing": "users",
+    "delete": "admin",
+    "moderation": false,
+    "revisions": 100
+}
+```
+
+| 键 | 值 | 说明 |
+|---|---|---|
+| `editing` | `admin` / `users` / `public` | 谁可以新建和编辑；`public` 允许匿名 |
+| `delete` | `admin` / `editors` | 谁可以删除；`editors` 跟 `editing` 一起放开 |
+| `moderation` | `true` / `false` | 非管理员的改动先进入待审队列，管理员批准后才发布 |
+| `revisions` | 数字 | 每页保留多少个历史版本，`0` 表示不限制 |
+
+编辑入口在文档页右上角，新建入口在 `/w` 列表页和后台概览。草稿只有有编辑权限的人看得到。
+
+## 页面索引、历史和审核
+
+- `/special/pages/allpages` 是全站页面索引，按标题排序，可以搜索、按前缀翻页；有编辑权限的人每行直接进编辑或历史。
+- 每个页面右上角的「历史」列出所有版本，可以逐版对比正文行级差异、恢复旧版本。对比页会折叠没改动的行。
+- 打开 `moderation` 后，非管理员保存的改动只写进 `page_revisions`，不会改线上页面；后台「内容 → 待审」里批准或拒绝。批准后正文、标题、地址、状态一起生效；拒绝会丢弃该版本，只有待审版本的新页面也不会留下空草稿。
+- 管理员直接保存会立即发布，并作废同一页还在排队的改动。
 
 ## 地址
 
-`base_path` 可以改成 `/docs`、`/wiki` 之类。改完直接生效，不用清缓存；如果页脚有指向文档的链接（`config/brand.php` 的 `footer_links`），记得一起改。页面自己的地址是 `base_path + '/' + slug`，slug 只能用小写字母、数字和连字符。
+`base_path` 可以改成 `/docs`、`/wiki` 之类。改完直接生效，不用清缓存；如果页脚有指向文档的链接（`config/brand.php` 的 `footer_links`），记得一起改。页面自己的地址是 `base_path + '/' + slug`，slug 只能用小写字母、数字、点号和连字符。
 
 **slug 可以带层级**：`local-docs/install` 就是 `/w/local-docs/install`。访问目录地址（`/w/local-docs`）时，
 先找该目录的 `index` 页；没有就按侧边栏菜单的顺序跳到第一条，再没有就按排序取第一条子页面。
@@ -122,18 +147,32 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 `mode`（`auto` 或 `manual`）、`items`（手动条目 JSON）、`enabled`（这个目录显示侧边栏）。
 老版本装过的站会在第一次访问时自动补上后加的列，不用手动迁移。
 
+`page_revisions` 存每个页面的历史版本和待审改动：`page_id`、`slug` / `title` / `summary` / `body`、
+`status` / `sort_order`、`editor_id` / `editor_name`、`note`、`action`（create / update / delete / restore）、
+`review_status`（approved / pending / rejected）、`base_revision_id`、`created_at`。正文按版本快照存，
+对比和回滚都读这张表；`revisions` 配置只裁剪已审 / 已拒的旧版本，待审的一条都不删。
+
 ## 后台
 
-插件在后台「内容」分组注册 `/admin/content`，四个选项卡：全部、已发布、草稿、目录。列表里可以直接编辑、查看和删除；编辑器支持改地址、摘要、Markdown 正文、发布状态和排序。目录选项卡里配目录标题、摘要、排序和侧边栏方式。
+插件在后台「内容」分组注册 `/admin/content`，四个选项卡：
 
-面板是服务端 HTML（外层是 Nomen 的 Vue 后台），表单带 `data-admin-ajax`，保存后回到列表。其它插件可以挂这些钩子：
+- **页面**：概览和搜索，不再一次输出整张页面表；搜索按标题或地址查，最多返回 50 条。
+- **草稿**：未发布的页面。
+- **待审**：`moderation` 打开后，编辑者提交的改动在这里，可对比、批准或拒绝。
+- **导航**：全站文档侧栏；搜索框按标题 / 地址找页面，点结果插到刚才编辑的那一行。
+
+编辑器支持改地址、摘要、Markdown 正文、发布状态、排序和编辑摘要；有权限的人可以直接删除。面板是服务端 HTML（外层是 Nomen 的 Vue 后台），表单带 `data-admin-ajax`，保存后回到概览。其它插件可以挂这些钩子：
 
 | 钩子 | 类型 | 参数 | 时机 |
 |---|---|---|---|
 | `pages.content.before_save` | filter | `data`, `existing`（新建时为 null）, `isNew` | 写库前，可改字段 |
-| `pages.content.saved` | run | `pageId`, `data`, `isNew`, `userId` | 保存后 |
+| `pages.content.saved` | run | `pageId`, `data`, `isNew`, `userId` | 保存 / 批准后 |
 | `pages.content.deleted` | run | `pageId`, `page`, `userId` | 删除前 |
 | `pages.admin.editor.extras` | filter | `html`, `page` | 编辑器底部，可加自定义字段说明 |
+
+## 机器人密钥
+
+插件启用后，本站 BotKey 的 scope 目录里会多出 `pages.create`、`pages.update`、`pages.delete`，对应 `/bot-api/v1/actions` 的 `pages.create` / `pages.update` / `pages.delete` 动作。写操作照核心的审批流程走；调用者的账号必须有编辑权限，删除还要有删除权限。`pages.update` 用 `slug` 找页面，改名传 `new_slug`。
 
 ## 许可
 

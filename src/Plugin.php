@@ -13,6 +13,7 @@ use Nomen\Src\Cache;
 use Nomen\Src\Hooks;
 use Nomen\Src\NomenCode;
 use Nomen\Src\Plugins;
+use Nomen\Src\SpecialPages;
 
 class Plugin
 {
@@ -23,25 +24,40 @@ class Plugin
         NomenCode::register('redirect');
 
         Plugins::route('GET', $base, [Controller::class, 'index']);
-        Plugins::route('GET', $base . '/new', [Controller::class, 'create'], ['auth', 'admin']);
-        Plugins::route('POST', $base . '/new', [Controller::class, 'store'], ['auth', 'admin']);
+        Plugins::route('GET', $base . '/new', [Controller::class, 'create']);
+        Plugins::route('POST', $base . '/new', [Controller::class, 'store']);
         Plugins::route('GET', $base . '/sitemap', [Controller::class, 'sitemap']);
         Plugins::route('GET', $base . '/sitemap.xml', [Controller::class, 'sitemap']);
         Plugins::route('GET', $base . '/assets/pages', [Controller::class, 'css']);
         Plugins::route('GET', $base . '/assets/pages-js', [Controller::class, 'js']);
-        Plugins::route('GET', $base . '/{slug:.*}/edit', [Controller::class, 'edit'], ['auth', 'admin']);
-        Plugins::route('POST', $base . '/{slug:.*}/edit', [Controller::class, 'update'], ['auth', 'admin']);
-        Plugins::route('POST', $base . '/{slug:.*}/delete', [Controller::class, 'destroy'], ['auth', 'admin']);
+        Plugins::route('GET', $base . '/-/search', [Controller::class, 'search'], ['auth', 'admin']);
+        Plugins::route('POST', $base . '/-/review/{rev:\d+}', [Controller::class, 'review'], ['auth', 'admin']);
+        Plugins::route('GET', $base . '/{slug:.*}/history', [Controller::class, 'history']);
+        Plugins::route('GET', $base . '/{slug:.*}/history/{rev:\d+}', [Controller::class, 'revision']);
+        Plugins::route('POST', $base . '/{slug:.*}/history/{rev:\d+}/restore', [Controller::class, 'restore'], ['auth']);
+        Plugins::route('GET', $base . '/{slug:.*}/edit', [Controller::class, 'edit']);
+        Plugins::route('POST', $base . '/{slug:.*}/edit', [Controller::class, 'update']);
+        Plugins::route('POST', $base . '/{slug:.*}/delete', [Controller::class, 'destroy'], ['auth']);
         // 侧边栏保存：slug 以 - 开头，和普通页面地址不会撞
         Plugins::route('POST', $base . '/-/nav', [Controller::class, 'saveNav'], ['auth', 'admin']);
         // 页面地址支持层级（local-docs/install），目录地址回退到 index / 第一条
         Plugins::route('GET', $base . '/{slug:.*}', [Controller::class, 'show']);
+
+        SpecialPages::add('pages/allpages', [
+            'title' => 'All pages',
+            'handler' => [Special::class, 'allPages'],
+            'styles' => [Controller::cssUrl()],
+        ]);
 
         Plugins::command('pages:sync', [Store::class, 'sync'], '把 content/ 里还没进库的文档页导入');
         Plugins::command('pages:import', [Store::class, 'importCommand'], '从目录导入 Markdown：pages:import <目录> [--prefix=local-docs]');
 
         // 站点其它地址没命中时也走 404 页面；静态资源和接口在 Controller 里过滤掉
         Hooks::add('route.not_found', [Controller::class, 'siteNotFound'], 10, 'pages');
+
+        // 机器人密钥：只有管理员 / 配置放开后才允许通过本站密钥改页面
+        Hooks::add('bot.scopes', [Bot::class, 'scopes'], 10, 'pages');
+        Bot::registerActions();
 
         // sitemap 定时预生成：站长配了 cron 就按 10 分钟刷新，没配就在请求里现算
         Hooks::add('schedule.tasks', static function (array $tasks): array {

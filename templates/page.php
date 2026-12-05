@@ -10,7 +10,7 @@
 use Nomen\Plugin\Pages\Menu;
 use Nomen\Plugin\Pages\Nav;
 
-/** @var array $page @var array $pages @var array $nav @var string $base @var bool $isAdmin @var string $article @var string|null $notice @var array $toc @var array $crumbs @var array{prev:?array,next:?array} $pager @var array{nav:bool,toc:bool} $panes */
+/** @var array $page @var array $pages @var array $nav @var string $base @var bool $isAdmin @var bool $canEdit @var bool $canDelete @var string $article @var string|null $notice @var array $toc @var array $crumbs @var array{prev:?array,next:?array} $pager @var array{nav:bool,toc:bool} $panes */
 $current = (string)$page['slug'];
 $hasNav = $nav !== [];
 $hasToc = $toc !== [];
@@ -64,8 +64,13 @@ $layout = 'docs-layout'
                     <span><?= t('Updated {:date}', ['date' => substr((string)$page['updated_at'], 0, 10)]) ?></span>
                 <?php endif; ?>
                 <?php if ((int)$page['status'] === 0): ?><span class="docs-badge"><?= t('Draft') ?></span><?php endif; ?>
-                <?php if ($isAdmin): ?>
+                <?php if ($canEdit): ?>
                     <a href="<?= htmlspecialchars($base . '/' . $page['slug'] . '/edit') ?>"><?= t('Edit') ?></a>
+                <?php endif; ?>
+                <?php if (!empty($page['slug'])): ?>
+                    <a href="<?= htmlspecialchars($base . '/' . $page['slug'] . '/history') ?>"><?= t('History') ?></a>
+                <?php endif; ?>
+                <?php if ($isAdmin): ?>
                     <a href="/admin/logs?target=<?= urlencode($current) ?>"><?= t('Page log') ?></a>
                 <?php endif; ?>
             </div>

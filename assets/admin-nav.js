@@ -116,6 +116,100 @@
         sync();
     });
 
+    var find = document.getElementById('docs-nav-find');
+    var findResults = document.getElementById('docs-nav-find-results');
+    var lastHref = null;
+
+    rows.addEventListener('focusin', function (event) {
+        if (event.target && event.target.matches('[data-nav-href]')) {
+            lastHref = event.target;
+        }
+    });
+
+    function insertPage(page) {
+        var href = lastHref;
+        var row = href ? href.closest('.docs-nav-editor__row') : null;
+        if (!row) {
+            row = makeRow({});
+            rows.appendChild(row);
+            href = row.querySelector('[data-nav-href]');
+        }
+
+        href.value = page.slug;
+        var label = row.querySelector('[data-nav-label]');
+        if (label && label.value.trim() === '') {
+            label.value = page.title;
+        }
+        href.dispatchEvent(new Event('input', { bubbles: true }));
+        lastHref = href;
+        find.value = '';
+        findResults.hidden = true;
+        href.focus();
+    }
+
+    function showResults(pages) {
+        if (!findResults) {
+            return;
+        }
+        findResults.textContent = '';
+        if (!pages.length) {
+            var empty = document.createElement('p');
+            empty.className = 'a-hint';
+            empty.textContent = 'No pages match that search.';
+            findResults.appendChild(empty);
+        } else {
+            pages.forEach(function (page) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'docs-nav-find__item';
+                var title = document.createElement('span');
+                title.className = 'docs-nav-find__title';
+                title.textContent = page.title;
+                var slug = document.createElement('code');
+                slug.textContent = page.slug;
+                button.appendChild(title);
+                button.appendChild(slug);
+                button.addEventListener('click', function () {
+                    insertPage(page);
+                });
+                findResults.appendChild(button);
+            });
+        }
+        findResults.hidden = false;
+    }
+
+    if (find && findResults && find.dataset.searchUrl) {
+        var timer = null;
+        var seq = 0;
+
+        find.addEventListener('input', function () {
+            clearTimeout(timer);
+            var q = find.value.trim();
+            if (q === '') {
+                findResults.hidden = true;
+                return;
+            }
+
+            timer = setTimeout(function () {
+                var current = ++seq;
+                fetch(find.dataset.searchUrl + '?q=' + encodeURIComponent(q), {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' }
+                })
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) {
+                        if (current !== seq) {
+                            return;
+                        }
+                        showResults(Array.isArray(data.pages) ? data.pages : []);
+                    })
+                    .catch(function () {
+                        findResults.hidden = true;
+                    });
+            }, 200);
+        });
+    }
+
     flag.value = '1';
     if (fallback) {
         fallback.hidden = true;

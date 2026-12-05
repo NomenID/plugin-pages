@@ -9,7 +9,6 @@
 
 namespace Nomen\Plugin\Pages;
 
-use Nomen\Src\ActivityLog;
 use Nomen\Src\Admin as AdminRegistry;
 use Nomen\Src\Csrf;
 use Nomen\Src\Hooks;
@@ -21,32 +20,21 @@ class Admin
     {
         AdminRegistry::page('content', [
             'title'       => 'Content',
-            'description' => 'Site documentation pages: create, edit, publish and delete.',
+            'description' => 'Site documentation pages: find, edit, review and organize.',
             'menu'        => 'Content',
             'group'       => 'Content',
             'order'       => 15,
             'tabs'        => [
-                ['id' => 'all', 'label' => 'All', 'handler' => static fn(): string => self::renderList('all')],
-                ['id' => 'published', 'label' => 'Published', 'handler' => static fn(): string => self::renderList('published')],
-                ['id' => 'draft', 'label' => 'Drafts', 'handler' => static fn(): string => self::renderList('draft')],
+                ['id' => 'all', 'label' => 'Pages', 'handler' => static fn(): string => self::renderTab('all')],
+                ['id' => 'drafts', 'label' => 'Drafts', 'handler' => static fn(): string => self::renderTab('drafts')],
+                ['id' => 'pending', 'label' => 'Pending changes', 'handler' => static fn(): string => self::renderTab('pending')],
                 ['id' => 'nav', 'label' => 'Navigation', 'handler' => static fn(): string => self::renderNav()],
             ],
         ]);
     }
 
-    public static function renderList(string $status): string
+    private static function renderTab(string $tab): string
     {
-        $all = Store::all(true);
-        $pages = array_values(array_filter($all, static function (array $page) use ($status): bool {
-            if ($status === 'published') {
-                return (int)$page['status'] === 1;
-            }
-            if ($status === 'draft') {
-                return (int)$page['status'] !== 1;
-            }
-            return true;
-        }));
-
         $edit = isset($_GET['edit']) ? (string)$_GET['edit'] : '';
         if ($edit === 'new') {
             $slug = $_GET['slug'] ?? '';
@@ -68,17 +56,59 @@ class Admin
             }
         }
 
+        return $tab === 'pending'
+            ? self::renderPending()
+            : ($tab === 'drafts' ? self::renderDrafts() : self::renderOverview());
+    }
+
+    public static function renderOverview(): string
+    {
+        $all = Store::all(true);
+        $query = trim((string)($_GET['q'] ?? ''));
+
+        return self::view('admin-overview', [
+            'counts' => [
+                'all' => count($all),
+                'published' => count(array_filter($all, static fn(array $p): bool => (int)$p['status'] === 1)),
+                'draft' => count(array_filter($all, static fn(array $p): bool => (int)$p['status'] !== 1)),
+                'pending' => Store::pendingCount(),
+            ],
+            'query' => $query,
+            'results' => $query !== '' ? Store::search($query, true, 50) : [],
+            'recent' => Store::recentRevisions(20),
+            'base' => Plugin::basePath(),
+            'notice' => (string)(Session::getFlash('pages_success') ?: ''),
+            'showNotFoundHint' => Store::find(Store::NOT_FOUND_SLUG, true) === null,
+        ]);
+    }
+
+    public static function renderDrafts(): string
+    {
+        $all = Store::all(true);
+        $pages = array_values(array_filter($all, static fn(array $p): bool => (int)$p['status'] !== 1));
+
         return self::view('admin-list', [
             'pages'  => $pages,
             'counts' => [
                 'all'       => count($all),
                 'published' => count(array_filter($all, static fn(array $p): bool => (int)$p['status'] === 1)),
-                'draft'     => count(array_filter($all, static fn(array $p): bool => (int)$p['status'] !== 1)),
+                'draft'     => count($pages),
+                'pending'   => Store::pendingCount(),
             ],
-            'status' => $status,
+            'status' => 'drafts',
             'notice' => (string)(Session::getFlash('pages_success') ?: ''),
             'base'   => Plugin::basePath(),
-            'showNotFoundHint' => $status === 'all' && Store::find(Store::NOT_FOUND_SLUG, true) === null,
+            'showNotFoundHint' => false,
+        ]);
+    }
+
+    public static function renderPending(): string
+    {
+        return self::view('admin-pending', [
+            'items' => Store::pendingRevisions(),
+            'base' => Plugin::basePath(),
+            'csrf' => Csrf::field(),
+            'notice' => (string)(Session::getFlash('pages_success') ?: ''),
         ]);
     }
 
@@ -95,19 +125,31 @@ class Admin
             )),
             'base'   => Plugin::basePath(),
             'csrf'   => Csrf::field(),
-            'pages'  => Store::all(true),
             'notice' => (string)(Session::getFlash('pages_success') ?: ''),
         ]);
     }
 
     private static function renderEditor(array $page, bool $isNew = false): string
-    {        return self::view('admin-edit', [
+    {
+        $revisions = $isNew ? [] : Store::revisions((int)$page['id']);
+        $pending = null;
+        foreach ($revisions as $revision) {
+            if ((string)$revision['review_status'] === 'pending') {
+                $pending = $revision;
+                break;
+            }
+        }
+
+        return self::view('admin-edit', [
             'page'  => $page,
             'isNew' => $isNew,
             'base'  => Plugin::basePath(),
             'csrf'  => Csrf::field(),
             'error' => (string)(Session::getFlash('pages_error') ?: ''),
             'extras' => self::tabExtras($page),
+            'historyUrl' => $isNew ? '' : Plugin::basePath() . '/' . $page['slug'] . '/history',
+            'pending' => $pending,
+            'canDelete' => Settings::canDelete(),
         ]);
     }
 

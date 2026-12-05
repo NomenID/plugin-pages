@@ -14,6 +14,9 @@
  * @var string $csrf
  * @var string $error
  * @var string $extras
+ * @var string $historyUrl
+ * @var array|null $pending
+ * @var bool $canDelete
  */
 $action = $isNew
     ? $base . '/new'
@@ -22,6 +25,12 @@ $cancel = '/admin/content?tab=all';
 ?>
 <?php if ($error !== ''): ?>
     <div class="a-alert a-alert--danger"><?= htmlspecialchars($error) ?></div>
+<?php endif; ?>
+
+<?php if ($pending !== null): ?>
+    <div class="a-alert a-alert--warning">
+        <?= t('This page has a change waiting for review. Saving here publishes directly and discards the queued change.') ?>
+    </div>
 <?php endif; ?>
 
 <form method="post" action="<?= htmlspecialchars($action) ?>" data-admin-ajax data-admin-redirect="/admin/content?tab=all">
@@ -66,14 +75,30 @@ $cancel = '/admin/content?tab=all';
             </label>
         </div>
 
+        <label class="a-field">
+            <span class="a-field__label"><?= t('Edit summary') ?></span>
+            <input class="a-input" type="text" name="note" maxlength="255" placeholder="<?= t('Optional note about this change') ?>">
+        </label>
+
         <?= $extras ?>
     </div>
 
     <div class="a-form__actions">
         <button class="a-btn a-btn--primary" type="submit"><?= $isNew ? t('Create page') : t('Save changes') ?></button>
         <a class="a-btn a-btn--ghost" href="<?= htmlspecialchars($cancel) ?>"><?= t('Cancel') ?></a>
+        <?php if ($historyUrl !== ''): ?>
+            <a class="a-btn a-btn--ghost" href="<?= htmlspecialchars($historyUrl) ?>"><?= t('History') ?></a>
+        <?php endif; ?>
         <?php if (!$isNew && (int)$page['status'] === 1): ?>
             <a class="a-btn a-btn--ghost" href="<?= htmlspecialchars($base . '/' . $page['slug']) ?>" target="_blank" rel="noopener"><?= t('View on site') ?></a>
         <?php endif; ?>
     </div>
 </form>
+
+<?php if (!$isNew && $canDelete): ?>
+    <form method="post" action="<?= htmlspecialchars($base . '/' . $page['slug'] . '/delete') ?>" class="a-actions" data-admin-ajax data-admin-confirm="<?= htmlspecialchars(t('Delete "{:title}"? This cannot be undone.', ['title' => (string)$page['title']])) ?>" style="margin-top:14px">
+        <?= $csrf ?>
+        <input type="hidden" name="_return" value="admin">
+        <button class="a-btn a-btn--danger" type="submit"><?= t('Delete') ?></button>
+    </form>
+<?php endif; ?>

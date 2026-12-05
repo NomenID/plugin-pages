@@ -13,24 +13,24 @@ use Nomen\Src\ActivityLog;
 use Nomen\Src\Brand;
 use Nomen\Src\Cache;
 use Nomen\Src\Csrf;
-use Nomen\Src\Hooks;
 use Nomen\Src\NomenCode;
 use Nomen\Src\Response;
-use Nomen\Src\Router;
 use Nomen\Src\Session;
 
 class Controller
 {
     public static function index(): void
     {
-        $isAdmin = Router::isAdmin();
+        $canEdit = Settings::canEdit();
         $base = Plugin::basePath();
 
         self::render('index', [
-            'groups' => Store::indexGroups($isAdmin),
+            'groups' => Store::indexGroups($canEdit),
             'nav' => Store::nav(),
             'base' => $base,
-            'isAdmin' => $isAdmin,
+            'isAdmin' => Settings::isAdmin(),
+            'canEdit' => $canEdit,
+            'allPagesUrl' => '/special/pages/allpages',
             'notice' => Session::getFlash('pages_success'),
         ], t('Docs'));
     }
@@ -43,14 +43,14 @@ class Controller
             return;
         }
 
-        $isAdmin = Router::isAdmin();
-        $page = Store::find($path, $isAdmin);
+        $canEdit = Settings::canEdit();
+        $page = Store::find($path, $canEdit);
 
         if ($page === null) {
             // 目录地址：先认 <目录>/index，再回退到目录第一条
-            $page = Store::find($path . '/index', $isAdmin);
+            $page = Store::find($path . '/index', $canEdit);
             if ($page === null) {
-                $first = Store::firstInDirectory($path, $isAdmin);
+                $first = Store::firstInDirectory($path, $canEdit);
                 if ($first !== null && $first !== $path) {
                     Response::redirect(Plugin::basePath() . '/' . $first);
                     return;
@@ -107,8 +107,9 @@ class Controller
             $page['updated_at'] = '';
         }
 
-        $isAdmin = Router::isAdmin();
-        $pages = Store::all($isAdmin);
+        $canEdit = Settings::canEdit();
+        $canDelete = Settings::canDelete();
+        $pages = Store::all($canEdit);
         $nav = Store::nav();
 
         $parsed = NomenCode::parse((string)$page['body'], ['slug' => (string)$page['slug']]);
@@ -127,7 +128,7 @@ class Controller
         $toc = [];
         $article = Markdown::renderDocument((string)($parsed['text'] ?? $page['body']), $toc);
 
-        if ($isNotFound && $missingPath !== '' && $isAdmin) {
+        if ($isNotFound && $missingPath !== '' && $canEdit) {
             $article .= '<p><a href="' . htmlspecialchars(Plugin::basePath() . '/new?slug=' . rawurlencode(trim($missingPath, '/'))) . '">'
                 . t('Create this page') . '</a></p>';
         }
@@ -137,7 +138,9 @@ class Controller
             'pages' => $pages,
             'nav' => $nav,
             'base' => Plugin::basePath(),
-            'isAdmin' => $isAdmin,
+            'isAdmin' => Settings::isAdmin(),
+            'canEdit' => $canEdit,
+            'canDelete' => $canDelete,
             'article' => $article,
             'toc' => $toc,
             'panes' => self::hiddenPanes(),
@@ -153,14 +156,14 @@ class Controller
 
         $path = trim($path, '/');
         $base = Plugin::basePath();
-        $isAdmin = Router::isAdmin();
+        $canEdit = Settings::canEdit();
 
         $article = '<p>' . t('The page you are looking for does not exist.') . '</p>';
         if ($path !== '') {
             $article .= '<p><code>' . htmlspecialchars(mb_substr($path, 0, 200)) . '</code></p>';
         }
         $article .= '<p><a href="' . htmlspecialchars($base) . '">' . t('All docs') . '</a></p>';
-        if ($isAdmin && $docsPath && $path !== '') {
+        if ($canEdit && $docsPath && $path !== '') {
             $article .= '<p><a href="' . htmlspecialchars($base . '/new?slug=' . rawurlencode($path)) . '">'
                 . t('Create this page') . '</a></p>';
         }
@@ -179,6 +182,8 @@ class Controller
             'nav' => Store::nav(),
             'base' => $base,
             'isAdmin' => false,
+            'canEdit' => false,
+            'canDelete' => false,
             'article' => $article,
             'toc' => [],
             'panes' => self::hiddenPanes(),
@@ -278,6 +283,8 @@ class Controller
 
     public static function create(): void
     {
+        self::requireEditor();
+
         $slug = $_GET['slug'] ?? '';
 
         self::form([
@@ -288,12 +295,14 @@ class Controller
             'body' => '',
             'status' => 1,
             'sort_order' => 0,
+            'updated_at' => '',
         ], true, null);
     }
 
     public static function store(): void
     {
         self::requireCsrf();
+        self::requireEditor();
 
         [$data, $error] = self::input();
         if ($error === null && Store::slugExists($data['slug'])) {
@@ -306,27 +315,19 @@ class Controller
             return;
         }
 
-        $data = Hooks::filter('pages.content.before_save', $data, null, true);
+        $result = Content::save(null, $data, (int)Session::get('user_id'), self::post('note'));
 
-        $pageId = Store::create($data, (int)Session::get('user_id'));
-
-        Hooks::run('pages.content.saved', [$pageId, $data, true, (int)Session::get('user_id')]);
-
-        ActivityLog::record([
-            'action'      => 'pages.create',
-            'category'    => ActivityLog::CAT_PAGES,
-            'target_type' => 'page',
-            'target_id'   => (string)$pageId,
-            'target_name' => $data['slug'],
-            'summary'     => '创建页面「' . $data['title'] . '」',
-        ]);
-
-        Session::flash('pages_success', t('Page created'));
-        Response::redirect(self::afterSaveUrl($data['slug']));
+        Session::flash(
+            'pages_success',
+            $result['status'] === 'pending' ? t('Saved for review') : t('Page created')
+        );
+        Response::redirect(self::afterSaveUrl($data['slug'], $result['status'] === 'pending'));
     }
 
     public static function edit(string $slug): void
     {
+        self::requireEditor();
+
         $page = Store::find($slug, true);
         if ($page === null) {
             Response::error(404);
@@ -339,6 +340,7 @@ class Controller
     public static function update(string $slug): void
     {
         self::requireCsrf();
+        self::requireEditor();
 
         $page = Store::find($slug, true);
         if ($page === null) {
@@ -359,30 +361,19 @@ class Controller
             return;
         }
 
-        $data = Hooks::filter('pages.content.before_save', $data, $page, false);
+        $result = Content::save($page, $data, (int)Session::get('user_id'), self::post('note'));
 
-        Store::update((int)$page['id'], $data, (int)Session::get('user_id'));
-
-        Hooks::run('pages.content.saved', [(int)$page['id'], $data, false, (int)Session::get('user_id')]);
-
-        $before = self::pageFields($page);
-        ActivityLog::record([
-            'action'      => 'pages.update',
-            'category'    => ActivityLog::CAT_PAGES,
-            'target_type' => 'page',
-            'target_id'   => (string)$page['id'],
-            'target_name' => $data['slug'],
-            'summary'     => '编辑页面「' . $data['title'] . '」',
-            'changes'     => ActivityLog::diff($before, self::pageFields($data), array_keys($before)),
-        ]);
-
-        Session::flash('pages_success', t('Page saved'));
-        Response::redirect(self::afterSaveUrl($data['slug']));
+        Session::flash(
+            'pages_success',
+            $result['status'] === 'pending' ? t('Saved for review') : t('Page saved')
+        );
+        Response::redirect(self::afterSaveUrl($data['slug'], $result['status'] === 'pending'));
     }
 
     public static function destroy(string $slug): void
     {
         self::requireCsrf();
+        self::requireDeleter();
 
         $page = Store::find($slug, true);
         if ($page === null) {
@@ -390,30 +381,164 @@ class Controller
             return;
         }
 
-        Hooks::run('pages.content.deleted', [(int)$page['id'], $page, (int)Session::get('user_id')]);
-
-        Store::delete((int)$page['id']);
-
-        $before = self::pageFields($page);
-        ActivityLog::record([
-            'action'      => 'pages.delete',
-            'category'    => ActivityLog::CAT_PAGES,
-            'target_type' => 'page',
-            'target_id'   => (string)$page['id'],
-            'target_name' => (string)$page['slug'],
-            'summary'     => '删除页面「' . $page['title'] . '」',
-            'changes'     => ActivityLog::diff($before, [], array_keys($before)),
-        ]);
+        Content::delete($page, (int)Session::get('user_id'), self::post('note'));
 
         Session::flash('pages_success', t('Page deleted'));
         Response::redirect(($_POST['_return'] ?? '') === 'admin' ? '/admin/content?tab=all' : Plugin::basePath());
     }
 
-    private static function afterSaveUrl(string $slug): string
+    /** 后台待审队列的批准 / 拒绝 */
+    public static function review(string $rev): void
     {
-        return ($_POST['_return'] ?? '') === 'admin'
-            ? '/admin/content?tab=all'
-            : Plugin::basePath() . '/' . $slug;
+        self::requireCsrf();
+        if (!Settings::isAdmin()) {
+            Response::error(403);
+            return;
+        }
+
+        $id = (int)$rev;
+        $decision = self::post('decision');
+        $adminId = (int)Session::get('user_id');
+        $ok = $decision === 'reject'
+            ? Content::reject($id, $adminId)
+            : Content::approve($id, $adminId);
+
+        Session::flash(
+            'pages_success',
+            $ok
+                ? ($decision === 'reject' ? t('Change rejected') : t('Change approved'))
+                : t('That change is no longer pending')
+        );
+        Response::redirect('/admin/content?tab=pending');
+    }
+
+    /** 后台导航编辑器用：按标题 / 地址找页面，最多 20 条 */
+    public static function search(): void
+    {
+        $query = trim((string)($_GET['q'] ?? ''));
+        $items = array_map(static fn(array $page): array => [
+            'slug' => (string)$page['slug'],
+            'title' => (string)$page['title'],
+        ], Store::search($query, true, 20));
+
+        Response::json(['pages' => $items]);
+    }
+
+    public static function history(string $slug): void
+    {
+        $page = Store::find($slug, true);
+        if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
+            Response::error(404);
+            return;
+        }
+
+        $canEdit = Settings::canEdit();
+        $revisions = Store::revisions((int)$page['id']);
+        if (!$canEdit) {
+            $revisions = array_values(array_filter(
+                $revisions,
+                static fn(array $row): bool => (string)$row['review_status'] === 'approved'
+            ));
+        }
+
+        self::render('history', [
+            'page' => $page,
+            'revisions' => $revisions,
+            'currentId' => Store::latestRevisionId((int)$page['id']),
+            'isAdmin' => Settings::isAdmin(),
+            'base' => Plugin::basePath(),
+            'canEdit' => $canEdit,
+            'notice' => Session::getFlash('pages_success'),
+        ], t('Page history'));
+    }
+
+    public static function revision(string $slug, string $rev): void
+    {
+        $page = Store::find($slug, true);
+        if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
+            Response::error(404);
+            return;
+        }
+
+        $canEdit = Settings::canEdit();
+        $revision = Store::revision((int)$rev);
+        if ($revision === null || (int)$revision['page_id'] !== (int)$page['id']) {
+            Response::error(404);
+            return;
+        }
+        if (!$canEdit && (string)$revision['review_status'] !== 'approved') {
+            Response::error(404);
+            return;
+        }
+
+        $baseRevision = (int)($revision['base_revision_id'] ?? 0) > 0
+            ? Store::revision((int)$revision['base_revision_id'])
+            : null;
+
+        self::render('revision', [
+            'page' => $page,
+            'revision' => $revision,
+            'baseRevision' => $baseRevision,
+            'diff' => Diff::lines((string)($baseRevision['body'] ?? ''), (string)$revision['body']),
+            'stat' => Diff::stat((string)($baseRevision['body'] ?? ''), (string)$revision['body']),
+            'isCurrent' => (int)$revision['id'] === Store::latestRevisionId((int)$page['id']),
+            'base' => Plugin::basePath(),
+            'canEdit' => Settings::canEdit(),
+            'notice' => Session::getFlash('pages_success'),
+        ], t('Version {:id}', ['id' => (int)$revision['id']]));
+    }
+
+    public static function restore(string $slug, string $rev): void
+    {
+        self::requireCsrf();
+        self::requireEditor();
+
+        $page = Store::find($slug, true);
+        $revision = Store::revision((int)$rev);
+        if ($page === null || $revision === null || (int)$revision['page_id'] !== (int)$page['id']) {
+            Response::error(404);
+            return;
+        }
+
+        $result = Content::restore((int)$rev, (int)Session::get('user_id'), self::post('note'));
+
+        Session::flash(
+            'pages_success',
+            $result['status'] === 'pending' ? t('Saved for review') : t('Version restored')
+        );
+        Response::redirect(Plugin::basePath() . '/' . $page['slug'] . '/history');
+    }
+
+    private static function afterSaveUrl(string $slug, bool $pending = false): string
+    {
+        if (($_POST['_return'] ?? '') === 'admin' && !$pending) {
+            return '/admin/content?tab=all';
+        }
+
+        return Plugin::basePath() . '/' . $slug;
+    }
+
+    private static function requireEditor(): void
+    {
+        if (Settings::canEdit()) {
+            return;
+        }
+
+        if (!Session::get('user_id')) {
+            Response::redirect('/login?redirect_to=' . urlencode((string)($_SERVER['REQUEST_URI'] ?? '/')));
+            return;
+        }
+
+        Response::error(403);
+    }
+
+    private static function requireDeleter(): void
+    {
+        if (Settings::canDelete()) {
+            return;
+        }
+
+        Response::error(403);
     }
 
     public static function css(): void
@@ -474,11 +599,23 @@ class Controller
 
     private static function form(array $page, bool $isNew, ?string $error): void
     {
+        $revisions = $isNew ? [] : Store::revisions((int)$page['id']);
+        $pending = null;
+        foreach ($revisions as $revision) {
+            if ((string)$revision['review_status'] === 'pending') {
+                $pending = $revision;
+                break;
+            }
+        }
+
         self::render('edit', [
             'page' => $page,
             'isNew' => $isNew,
             'error' => $error,
             'base' => Plugin::basePath(),
+            'canDelete' => Settings::canDelete(),
+            'historyUrl' => $isNew ? '' : Plugin::basePath() . '/' . $page['slug'] . '/history',
+            'pending' => $pending,
         ], $isNew
             ? t('New page')
             : t('Edit: {:title}', ['title' => (string)($page['title'] ?? '')]));
@@ -501,53 +638,17 @@ class Controller
         ]);
     }
 
-    /** @return array<string, string> */
-    private static function pageFields(array $page): array
-    {
-        return [
-            'title'      => (string)($page['title'] ?? ''),
-            'slug'       => (string)($page['slug'] ?? ''),
-            'summary'    => (string)($page['summary'] ?? ''),
-            'status'     => (int)($page['status'] ?? 0) === 1 ? '已发布' : '草稿',
-            'sort_order' => (string)($page['sort_order'] ?? 0),
-            'body'       => (string)($page['body'] ?? ''),
-        ];
-    }
-
     /** @return array{0: array, 1: string|null} */
     private static function input(): array
     {
-        $title = trim(self::post('title'));
-        $slug = Store::makeSlug(self::post('slug'));
-        if ($slug === '') {
-            $slug = Store::makeSlug($title);
-        }
-
-        $summary = trim(self::post('summary'));
-        $body = self::post('body');
-        $status = self::post('status', '1') === '0' ? 0 : 1;
-        $sortOrder = (int)self::post('sort_order', '0');
-
-        $data = [
-            'slug' => $slug,
-            'title' => mb_substr($title, 0, 255),
-            'summary' => mb_substr($summary, 0, 500),
-            'body' => $body,
-            'status' => $status,
-            'sort_order' => $sortOrder,
-        ];
-
-        if ($title === '') {
-            return [$data, t('Title is required')];
-        }
-        if (!preg_match('#^[a-z0-9][a-z0-9/-]{0,99}$#', $slug)) {
-            return [$data, t('The address may only use lowercase letters, digits, and hyphens')];
-        }
-        if (in_array($slug, ['new', 'assets', 'sitemap'], true)) {
-            return [$data, t('That address is reserved')];
-        }
-
-        return [$data, null];
+        return Content::normalize([
+            'title' => self::post('title'),
+            'slug' => self::post('slug'),
+            'summary' => self::post('summary'),
+            'body' => self::post('body'),
+            'status' => self::post('status', '1'),
+            'sort_order' => self::post('sort_order', '0'),
+        ]);
     }
 
     private static function post(string $key, string $default = ''): string
@@ -582,7 +683,7 @@ class Controller
         ];
     }
 
-    private static function cssUrl(): string
+    public static function cssUrl(): string
     {
         $file = __DIR__ . '/../assets/pages.css';
         $v = is_file($file) ? substr(md5_file($file), 0, 8) : '0';

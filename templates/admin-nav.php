@@ -12,7 +12,6 @@
  * @var string $text
  * @var string $base
  * @var string $csrf
- * @var array $pages
  * @var string $notice
  */
 ?>
@@ -46,6 +45,32 @@
         min-width: 30px;
         padding: 0 6px;
     }
+    .docs-nav-find {
+        display: flex;
+        flex-direction: column;
+        margin-top: 6px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--color-radius);
+        overflow: hidden;
+    }
+    .docs-nav-find[hidden] { display: none; }
+    .docs-nav-find__item {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 10px;
+        border: 0;
+        border-top: 1px solid var(--color-border);
+        background: var(--color-bg);
+        color: var(--color-text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+    .docs-nav-find__item:first-child { border-top: 0; }
+    .docs-nav-find__item:hover { background: var(--color-bg-secondary); }
+    .docs-nav-find__item code { color: var(--color-text-muted); font-size: 12px; }
     @media (max-width: 860px) {
         .docs-nav-editor__head { display: none; }
         .docs-nav-editor__row {
@@ -91,12 +116,17 @@
 </form>
 
 <div class="a-field" style="margin-top:24px">
-    <span class="a-label"><?= t('Available page slugs') ?></span>
-    <p class="a-hint">
-        <?php foreach ($pages as $page): ?>
-            <code><?= htmlspecialchars((string)$page['slug']) ?></code>
-        <?php endforeach; ?>
-    </p>
+    <span class="a-label"><?= t('Find a page') ?></span>
+    <p class="a-hint"><?= t('Search a page, then insert it into the row you were editing.') ?></p>
+    <input
+        class="a-input"
+        type="search"
+        id="docs-nav-find"
+        data-search-url="<?= htmlspecialchars($base) ?>/-/search"
+        placeholder="<?= htmlspecialchars(t('Search by title or address')) ?>"
+        autocomplete="off"
+    >
+    <div class="docs-nav-find" id="docs-nav-find-results" hidden></div>
 </div>
 
 <template id="docs-nav-row-template">

@@ -9,7 +9,7 @@
 
 use Nomen\Plugin\Pages\Menu;
 
-/** @var array $pages @var array $nav @var string $base @var bool $isAdmin @var string|null $notice */
+/** @var array $pages @var array $nav @var string $base @var bool $isAdmin @var bool $canEdit @var string $allPagesUrl @var string|null $notice */
 $hasNav = $nav !== [];
 ?>
 <div class="docs-layout<?= $hasNav ? '' : ' docs-layout--solo' ?>" data-docs-base="<?= htmlspecialchars($base) ?>">
@@ -25,9 +25,12 @@ $hasNav = $nav !== [];
     <article class="docs-article docs-index">
         <header class="docs-head">
             <h1><?= t('Docs') ?></h1>
-            <?php if ($isAdmin): ?>
-                <a class="btn btn-primary btn-sm" href="<?= htmlspecialchars($base) ?>/new"><?= t('New page') ?></a>
-            <?php endif; ?>
+            <div class="docs-index__actions">
+                <a class="docs-index__all" href="<?= htmlspecialchars($allPagesUrl) ?>"><?= t('All pages') ?></a>
+                <?php if ($canEdit): ?>
+                    <a class="btn btn-primary btn-sm" href="<?= htmlspecialchars($base) ?>/new"><?= t('New page') ?></a>
+                <?php endif; ?>
+            </div>
         </header>
 
         <?php if (!empty($notice)): ?>

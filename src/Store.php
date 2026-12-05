@@ -14,6 +14,7 @@ use Nomen\Src\ActivityLog;
 use Nomen\Src\Cache;
 use Nomen\Src\Cli\Sql;
 use Nomen\Src\Database;
+use Nomen\Src\Time;
 use PDO;
 use PDOException;
 
@@ -126,6 +127,51 @@ class Store
         $db->exec($navDdl);
         self::seedNav($db);
 
+        $revisionDdl = $dialect->isSqlite()
+            ? "CREATE TABLE IF NOT EXISTS page_revisions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                page_id INTEGER NOT NULL DEFAULT 0,
+                slug TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                status INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                editor_id INTEGER DEFAULT NULL,
+                editor_name TEXT NOT NULL DEFAULT '',
+                note TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL DEFAULT 'update',
+                review_status TEXT NOT NULL DEFAULT 'approved',
+                base_revision_id INTEGER DEFAULT NULL,
+                created_at TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_page_revisions_page ON page_revisions (page_id, id);
+            CREATE INDEX IF NOT EXISTS idx_page_revisions_review ON page_revisions (review_status, id);"
+            : 'CREATE TABLE IF NOT EXISTS `page_revisions` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `page_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                `slug` VARCHAR(191) NOT NULL DEFAULT \'\',
+                `title` VARCHAR(255) NOT NULL DEFAULT \'\',
+                `summary` VARCHAR(500) NOT NULL DEFAULT \'\',
+                `body` MEDIUMTEXT NOT NULL,
+                `status` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+                `sort_order` INT NOT NULL DEFAULT 0,
+                `editor_id` INT UNSIGNED DEFAULT NULL,
+                `editor_name` VARCHAR(64) NOT NULL DEFAULT \'\',
+                `note` VARCHAR(255) NOT NULL DEFAULT \'\',
+                `action` VARCHAR(16) NOT NULL DEFAULT \'update\',
+                `review_status` VARCHAR(16) NOT NULL DEFAULT \'approved\',
+                `base_revision_id` INT UNSIGNED DEFAULT NULL,
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                KEY `idx_page_revisions_page` (`page_id`, `id`),
+                KEY `idx_page_revisions_review` (`review_status`, `id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+        foreach (Sql::splitStatements($revisionDdl) as $statement) {
+            $db->exec($statement);
+        }
+
         self::$ready = true;
 
         if (!$exists) {
@@ -151,13 +197,53 @@ class Store
 
     public static function find(string $slug, bool $includeDrafts = false): ?array
     {
-        $stmt = self::db()->prepare(
-            'SELECT * FROM pages WHERE slug = :slug' . ($includeDrafts ? '' : ' AND status = 1') . ' LIMIT 1'
-        );
-        $stmt->execute([':slug' => $slug]);
+        $key = 'pages:v' . Cache::generation('pages') . ':find:' . ($includeDrafts ? 'drafts' : 'public') . ':' . md5($slug);
+
+        return Cache::remember($key, self::CACHE_TTL, static function () use ($slug, $includeDrafts): ?array {
+            $stmt = self::db()->prepare(
+                'SELECT * FROM pages WHERE slug = :slug' . ($includeDrafts ? '' : ' AND status = 1') . ' LIMIT 1'
+            );
+            $stmt->execute([':slug' => $slug]);
+            $page = $stmt->fetch();
+
+            return $page ?: null;
+        });
+    }
+
+    public static function findById(int $id): ?array
+    {
+        $stmt = self::db()->prepare('SELECT * FROM pages WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
         $page = $stmt->fetch();
 
         return $page ?: null;
+    }
+
+    /** 后台按标题 / 地址找人，最多 50 条 */
+    public static function search(string $query, bool $includeDrafts = true, int $limit = 50): array
+    {
+        $query = trim($query);
+        if ($query === '') {
+            return [];
+        }
+
+        $key = 'pages:v' . Cache::generation('pages') . ':search:'
+            . ($includeDrafts ? 'drafts' : 'public') . ':' . md5($query) . ':' . $limit;
+
+        return Cache::remember($key, 300, static function () use ($query, $includeDrafts, $limit): array {
+            $like = '%' . $query . '%';
+            $sql = 'SELECT id, slug, title, summary, status, sort_order, updated_at FROM pages
+                    WHERE (slug LIKE :slug OR title LIKE :title)';
+            if (!$includeDrafts) {
+                $sql .= ' AND status = 1';
+            }
+            $sql .= ' ORDER BY title ASC, id ASC LIMIT ' . max(1, min(100, $limit));
+
+            $stmt = self::db()->prepare($sql);
+            $stmt->execute([':slug' => $like, ':title' => $like]);
+
+            return $stmt->fetchAll();
+        });
     }
 
     public static function slugExists(string $slug, ?int $ignoreId = null): bool
@@ -228,10 +314,184 @@ class Store
         self::bump();
     }
 
-    /** 页面或目录变了，列表 / 侧边栏的旧缓存整体作废 */
+    /** 页面或目录变了，列表 / 侧边栏 / 版本的旧缓存整体作废 */
     private static function bump(): void
     {
         Cache::bump('pages');
+    }
+
+    /** @return array<int, array> 最近的版本在前 */
+    public static function revisions(int $pageId): array
+    {
+        $key = 'pages:v' . Cache::generation('pages') . ':revs:' . $pageId;
+
+        return Cache::remember($key, self::CACHE_TTL, static function () use ($pageId): array {
+            $stmt = self::db()->prepare(
+                'SELECT * FROM page_revisions WHERE page_id = :id ORDER BY id DESC LIMIT 500'
+            );
+            $stmt->execute([':id' => $pageId]);
+
+            return $stmt->fetchAll();
+        });
+    }
+
+    /** @return array<int, array> 所有待审改动，新的在前 */
+    public static function pendingRevisions(): array
+    {
+        $key = 'pages:v' . Cache::generation('pages') . ':pending';
+
+        return Cache::remember($key, self::CACHE_TTL, static function (): array {
+            $stmt = self::db()->query(
+                "SELECT * FROM page_revisions WHERE review_status = 'pending' ORDER BY id DESC LIMIT 200"
+            );
+
+            return $stmt->fetchAll();
+        });
+    }
+
+    public static function pendingCount(): int
+    {
+        $key = 'pages:v' . Cache::generation('pages') . ':pending-count';
+
+        return (int)Cache::remember($key, self::CACHE_TTL, static function (): int {
+            return (int)self::db()->query(
+                "SELECT COUNT(*) FROM page_revisions WHERE review_status = 'pending'"
+            )->fetchColumn();
+        });
+    }
+
+    /** @return array<int, array> 全站最近的修改，后台概览用 */
+    public static function recentRevisions(int $limit = 20): array
+    {
+        $limit = max(1, min(100, $limit));
+        $key = 'pages:v' . Cache::generation('pages') . ':recent:' . $limit;
+
+        return Cache::remember($key, 300, static function () use ($limit): array {
+            $stmt = self::db()->query(
+                "SELECT * FROM page_revisions WHERE review_status != 'rejected' ORDER BY id DESC LIMIT " . $limit
+            );
+
+            return $stmt->fetchAll();
+        });
+    }
+
+    public static function revision(int $id): ?array
+    {
+        $stmt = self::db()->prepare('SELECT * FROM page_revisions WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $revision = $stmt->fetch();
+
+        return $revision ?: null;
+    }
+
+    public static function latestRevisionId(int $pageId): int
+    {
+        $stmt = self::db()->prepare(
+            "SELECT id FROM page_revisions WHERE page_id = :id AND review_status = 'approved' ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([':id' => $pageId]);
+
+        return (int)($stmt->fetchColumn() ?: 0);
+    }
+
+    public static function recordRevision(
+        array $page,
+        array $data,
+        int $userId,
+        string $note,
+        string $action,
+        string $reviewStatus,
+        ?int $baseRevisionId = null
+    ): int {
+        $stmt = self::db()->prepare(
+            'INSERT INTO page_revisions
+             (page_id, slug, title, summary, body, status, sort_order, editor_id, editor_name, note,
+              action, review_status, base_revision_id, created_at)
+             VALUES (:page, :slug, :title, :summary, :body, :status, :sort, :uid, :uname, :note,
+                     :action, :review, :base, :created)'
+        );
+        $stmt->execute([
+            ':page' => (int)($page['id'] ?? 0),
+            ':slug' => (string)$data['slug'],
+            ':title' => (string)$data['title'],
+            ':summary' => (string)$data['summary'],
+            ':body' => (string)$data['body'],
+            ':status' => (int)$data['status'],
+            ':sort' => (int)$data['sort_order'],
+            ':uid' => $userId > 0 ? $userId : null,
+            ':uname' => self::userName($userId),
+            ':note' => mb_substr($note, 0, 255),
+            ':action' => $action,
+            ':review' => $reviewStatus,
+            ':base' => $baseRevisionId,
+            ':created' => Time::now(),
+        ]);
+
+        $id = (int)self::db()->lastInsertId();
+        self::bump();
+        self::pruneRevisions((int)($page['id'] ?? 0));
+
+        return $id;
+    }
+
+    public static function markRevision(int $id, string $reviewStatus): void
+    {
+        $stmt = self::db()->prepare('UPDATE page_revisions SET review_status = :status WHERE id = :id');
+        $stmt->execute([':status' => $reviewStatus, ':id' => $id]);
+        self::bump();
+    }
+
+    /** 页面已经直接保存 / 批准了，同一页剩下的待审版本作废，避免之后又盖回去 */
+    public static function rejectPending(int $pageId, ?int $exceptId = null): void
+    {
+        $sql = "UPDATE page_revisions SET review_status = 'rejected'
+                WHERE page_id = :id AND review_status = 'pending'";
+        $params = [':id' => $pageId];
+        if ($exceptId !== null) {
+            $sql .= ' AND id != :except';
+            $params[':except'] = $exceptId;
+        }
+
+        $stmt = self::db()->prepare($sql);
+        $stmt->execute($params);
+        self::bump();
+    }
+
+    /** 只裁剪已审 / 已拒的旧版本，待审改动一条都不删 */
+    private static function pruneRevisions(int $pageId): void
+    {
+        $keep = Settings::revisionLimit();
+        if ($pageId <= 0 || $keep <= 0) {
+            return;
+        }
+
+        $stmt = self::db()->prepare(
+            "SELECT id FROM page_revisions WHERE page_id = :id AND review_status != 'pending' ORDER BY id DESC"
+        );
+        $stmt->execute([':id' => $pageId]);
+        $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (count($ids) <= $keep) {
+            return;
+        }
+
+        $old = array_slice($ids, $keep);
+        foreach (array_chunk($old, 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $delete = self::db()->prepare('DELETE FROM page_revisions WHERE id IN (' . $in . ')');
+            $delete->execute(array_map('intval', $chunk));
+        }
+    }
+
+    public static function userName(int $userId): string
+    {
+        if ($userId <= 0) {
+            return 'Guest';
+        }
+
+        $stmt = self::db()->prepare('SELECT username FROM users WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $userId]);
+
+        return (string)($stmt->fetchColumn() ?: '');
     }
 
     public static function makeSlug(string $value): string
