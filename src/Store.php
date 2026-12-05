@@ -10,10 +10,12 @@
 
 namespace Nomen\Plugin\Pages;
 
+use Nomen\Src\ActivityLog;
 use Nomen\Src\Cache;
 use Nomen\Src\Cli\Sql;
 use Nomen\Src\Database;
 use PDO;
+use PDOException;
 
 class Store
 {
@@ -104,6 +106,22 @@ class Store
 
         $db->exec($menuDdl);
         self::ensureMenuColumns($db, $dialect);
+
+        $navDdl = $dialect->isSqlite()
+            ? 'CREATE TABLE IF NOT EXISTS page_nav (
+                id INTEGER PRIMARY KEY,
+                items TEXT NOT NULL DEFAULT \'\',
+                updated_at TEXT NOT NULL DEFAULT \'\'
+            )'
+            : 'CREATE TABLE IF NOT EXISTS `page_nav` (
+                `id` TINYINT UNSIGNED NOT NULL,
+                `items` MEDIUMTEXT NOT NULL,
+                `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+        $db->exec($navDdl);
+        self::seedNav($db);
 
         self::$ready = true;
 
@@ -368,36 +386,6 @@ class Store
         return [$meta, $m[2]];
     }
 
-    /**
-     * 目录清单：从已有 slug 推导出来。'' 表示根目录（/w 下面那一层）。
-     *
-     * @return array<int, string>
-     */
-    public static function sections(bool $includeDrafts = true): array
-    {
-        $out = [''];
-
-        foreach (self::all($includeDrafts) as $page) {
-            $dir = (string)$page['slug'];
-            while (($pos = strrpos($dir, '/')) !== false) {
-                $dir = substr($dir, 0, $pos);
-                $out[$dir] = $dir;
-            }
-        }
-
-        // 页删光了但目录记录还在，后台也得能进去改
-        foreach (self::db()->query('SELECT path FROM page_menus')->fetchAll(PDO::FETCH_COLUMN) as $path) {
-            $path = trim((string)$path, '/');
-            if ($path !== '') {
-                $out[$path] = $path;
-            }
-        }
-
-        sort($out);
-
-        return array_values(array_unique($out));
-    }
-
     /** 某个目录挂了菜单就返回条目树，没挂返回 null */
     public static function menu(string $path): ?array
     {
@@ -411,6 +399,146 @@ class Store
         return is_array($items) ? $items : null;
     }
 
+    /**
+     * 全站文档共用的导航条目。顺序就是后台排好的顺序，
+     * 条目形状 ['label' => ..., 'href' => ...]；href 是页面 slug、站内路径或完整网址。
+     *
+     * @return array<int, array{label: string, href: string}>
+     */
+    public static function nav(): array
+    {
+        $key = 'pages:v' . Cache::generation('pages') . ':nav';
+
+        return Cache::remember($key, 600, static function (): array {
+            try {
+                $stmt = self::db()->query('SELECT items FROM page_nav WHERE id = 1 LIMIT 1');
+                $raw = $stmt->fetchColumn();
+            } catch (PDOException $e) {
+                error_log('[pages] 读取导航失败：' . $e->getMessage());
+
+                return [];
+            }
+
+            $items = is_string($raw) ? json_decode($raw, true) : [];
+            if (!is_array($items)) {
+                return [];
+            }
+
+            $out = [];
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                $label = trim((string)($item['label'] ?? ''));
+                $href = trim((string)($item['href'] ?? ''));
+                if ($label === '' || $href === '') {
+                    continue;
+                }
+
+                $out[] = ['label' => mb_substr($label, 0, 120), 'href' => mb_substr($href, 0, 500)];
+            }
+
+            return $out;
+        });
+    }
+
+    /** @param array<int, array{label: string, href: string}> $items */
+    public static function saveNav(array $items): void
+    {
+        $clean = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = trim((string)($item['label'] ?? ''));
+            $href = trim((string)($item['href'] ?? ''));
+            if ($label === '' || $href === '') {
+                continue;
+            }
+            $clean[] = [
+                'label' => mb_substr($label, 0, 120),
+                'href'  => mb_substr($href, 0, 500),
+            ];
+        }
+
+        $encoded = (string)json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $db = self::db();
+
+        if (self::navRowExists()) {
+            $stmt = $db->prepare('UPDATE page_nav SET items = :items, updated_at = ' . Database::dialectFor($db)->now() . ' WHERE id = 1');
+            $stmt->execute([':items' => $encoded]);
+        } else {
+            $stmt = $db->prepare('INSERT INTO page_nav (id, items) VALUES (1, :items)');
+            $stmt->execute([':items' => $encoded]);
+        }
+
+        self::bump();
+    }
+
+    private static function navRowExists(): bool
+    {
+        try {
+            $stmt = self::db()->query('SELECT 1 FROM page_nav WHERE id = 1');
+
+            return (bool)$stmt->fetchColumn();
+        } catch (PDOException) {
+            return false;
+        }
+    }
+
+    /** 第一次升级到全局导航时，把根目录那份手动菜单摊平搬过来，别让老站突然没有侧栏 */
+    private static function seedNav(PDO $db): void
+    {
+        try {
+            if ($db->query('SELECT 1 FROM page_nav WHERE id = 1')->fetchColumn()) {
+                return;
+            }
+
+            $row = $db->query("SELECT items, enabled FROM page_menus WHERE path = '' LIMIT 1")->fetch();
+            if (!$row || (int)$row['enabled'] !== 1) {
+                return;
+            }
+
+            $items = json_decode((string)$row['items'], true);
+            if (!is_array($items)) {
+                return;
+            }
+
+            $flat = [];
+            self::flattenNav($items, $flat);
+            if ($flat === []) {
+                return;
+            }
+
+            $stmt = $db->prepare('INSERT INTO page_nav (id, items) VALUES (1, :items)');
+            $stmt->execute([':items' => (string)json_encode($flat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        } catch (PDOException $e) {
+            error_log('[pages] 迁移旧导航失败：' . $e->getMessage());
+        }
+    }
+
+    /** @param array<int, array{label:string, href:string}> $out */
+    private static function flattenNav(array $items, array &$out): void
+    {
+        foreach ($items as $item) {
+            if (!is_array($item) || !empty($item['hidden'])) {
+                continue;
+            }
+
+            $label = trim((string)($item['label'] ?? ''));
+            $href = trim((string)($item['href'] ?? ''));
+            if ($label !== '' && $href !== '') {
+                $out[] = ['label' => $label, 'href' => $href];
+            }
+
+            $children = $item['children'] ?? [];
+            if (is_array($children) && $children !== []) {
+                self::flattenNav($children, $out);
+            }
+        }
+    }
+
     /** 后台编辑用：不管启用与否都取出来 */
     public static function menuRow(string $path): ?array
     {
@@ -421,72 +549,7 @@ class Store
         return $row ?: null;
     }
 
-    public static function saveMenu(string $path, array $fields): void
-    {
-        $db = self::db();
-        $params = [
-            ':p' => $path,
-            ':title' => (string)($fields['title'] ?? ''),
-            ':summary' => (string)($fields['summary'] ?? ''),
-            ':sort_order' => $fields['sort_order'] ?? null,
-            ':mode' => ($fields['mode'] ?? 'manual') === 'auto' ? 'auto' : 'manual',
-            ':items' => (string)($fields['items'] ?? ''),
-            ':enabled' => !empty($fields['enabled']) ? 1 : 0,
-        ];
-
-        $assign = 'title = :title, summary = :summary, sort_order = :sort_order,'
-            . ' mode = :mode, items = :items, enabled = :enabled';
-
-        if (self::menuRow($path) !== null) {
-            $stmt = $db->prepare(
-                'UPDATE page_menus SET ' . $assign . ', updated_at = ' . Database::dialectFor($db)->now() . ' WHERE path = :p'
-            );
-            $stmt->execute($params);
-            self::bump();
-            return;
-        }
-
-        $stmt = $db->prepare(
-            'INSERT INTO page_menus (path, title, summary, sort_order, mode, items, enabled)
-             VALUES (:p, :title, :summary, :sort_order, :mode, :items, :enabled)'
-        );
-        $stmt->execute($params);
-        self::bump();
-    }
-
-    /**
-     * 当前页面该用哪份侧边栏：从自己所在目录往上找第一份启用的目录记录。
-     * auto 按 slug 树现场生成，manual 用后台写的条目。
-     *
-     * @return array{path: string, mode: string, items: array}|null
-     */
-    public static function sidebarFor(string $slug, bool $includeDrafts = false): ?array
-    {
-        $dir = str_contains($slug, '/') ? substr($slug, 0, strrpos($slug, '/')) : '';
-
-        while (true) {
-            $row = self::menuRow($dir);
-            if ($row !== null && (int)$row['enabled'] === 1) {
-                if ((string)($row['mode'] ?? 'manual') === 'auto') {
-                    $items = self::autoMenu($dir, $includeDrafts);
-                    if ($items !== []) {
-                        return ['path' => $dir, 'mode' => 'auto', 'items' => $items];
-                    }
-                } else {
-                    $items = json_decode((string)$row['items'], true);
-                    if (is_array($items)) {
-                        return ['path' => $dir, 'mode' => 'manual', 'items' => $items];
-                    }
-                }
-            }
-            if ($dir === '') {
-                return null;
-            }
-            $dir = str_contains($dir, '/') ? substr($dir, 0, strrpos($dir, '/')) : '';
-        }
-    }
-
-    /** 目录首页：先找 <目录>/index，再按菜单顺序 / 排序取第一条 */
+    /** 目录首页：先找 <目录>/index，再按排序取第一条 */
     public static function firstInDirectory(string $dir, bool $includeDrafts = false): ?string
     {
         $dir = trim($dir, '/');
@@ -494,11 +557,6 @@ class Store
 
         if (self::find($prefix . 'index', $includeDrafts) !== null) {
             return $prefix . 'index';
-        }
-
-        $row = self::menuRow($dir);
-        if ($row !== null && (int)$row['enabled'] === 1 && (string)($row['mode'] ?? 'manual') === 'auto') {
-            return self::firstHref(self::autoMenu($dir, $includeDrafts));
         }
 
         $menu = $dir === '' ? null : self::menu($dir);
@@ -518,104 +576,6 @@ class Store
             $rest = substr($slug, strlen($prefix));
             if ($rest !== '' && !str_contains($rest, '/')) {
                 return $slug;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * auto 模式：把某个目录下的页面按 slug 树拼成侧边栏。
-     * 目录标题 / 排序取目录记录，没有就退回 index 页标题和小写连字符转空格。
-     *
-     * @return array<int, array>
-     */
-    public static function autoMenu(string $dir, bool $includeDrafts = false): array
-    {
-        return self::autoTree(trim($dir, '/'), $includeDrafts);
-    }
-
-    /** @return array<int, array> */
-    private static function autoTree(string $dir, bool $includeDrafts): array
-    {
-        $prefix = $dir === '' ? '' : $dir . '/';
-        $items = [];
-        $dirs = [];
-
-        foreach (self::all($includeDrafts) as $page) {
-            $slug = (string)$page['slug'];
-            if ($prefix !== '' && !str_starts_with($slug, $prefix)) {
-                continue;
-            }
-
-            $rest = substr($slug, strlen($prefix));
-            if ($rest === '') {
-                continue;
-            }
-            if (str_contains($rest, '/')) {
-                $dirs[substr($rest, 0, strpos($rest, '/'))] = true;
-                continue;
-            }
-
-            $items[] = [
-                'label' => (string)$page['title'],
-                'href' => $slug,
-                'hidden' => false,
-                'group' => false,
-                'children' => [],
-                'sort' => (int)$page['sort_order'],
-            ];
-        }
-
-        foreach (array_keys($dirs) as $segment) {
-            $path = $prefix . $segment;
-            $children = self::autoTree($path, $includeDrafts);
-            if ($children === []) {
-                continue;
-            }
-
-            $row = self::menuRow($path);
-            $label = $row === null ? '' : trim((string)$row['title']);
-            $summary = $row === null ? '' : trim((string)$row['summary']);
-            $sort = $row === null || $row['sort_order'] === null ? null : (int)$row['sort_order'];
-
-            if ($label === '') {
-                $index = self::find($path . '/index', $includeDrafts);
-                $label = $index !== null ? (string)$index['title'] : self::humanize($segment);
-            }
-            if ($sort === null) {
-                $sort = min(array_map(static fn(array $item): int => $item['sort'], $children));
-            }
-
-            $items[] = [
-                'label' => $label,
-                'summary' => $summary,
-                'href' => $path,
-                'hidden' => false,
-                'group' => true,
-                'children' => $children,
-                'sort' => $sort,
-            ];
-        }
-
-        usort($items, static fn(array $a, array $b): int => [$a['sort'], $a['label']] <=> [$b['sort'], $b['label']]);
-
-        return $items;
-    }
-
-    /** @return string|null 自动菜单里第一个可点的页面 */
-    private static function firstHref(array $items): ?string
-    {
-        foreach ($items as $item) {
-            if (!empty($item['children'])) {
-                $found = self::firstHref($item['children']);
-                if ($found !== null) {
-                    return $found;
-                }
-                continue;
-            }
-            if ((string)$item['href'] !== '') {
-                return (string)$item['href'];
             }
         }
 
@@ -777,6 +737,15 @@ class Store
 
         if ($inserted > 0) {
             self::bump();
+
+            ActivityLog::record([
+                'action'      => 'pages.import',
+                'category'    => ActivityLog::CAT_PAGES,
+                'target_type' => 'pages',
+                'target_id'   => trim($prefix, '/'),
+                'target_name' => trim($prefix, '/'),
+                'summary'     => '导入文档 ' . $inserted . ' 篇（' . trim($prefix, '/') . '）',
+            ]);
         }
 
         return $inserted;

@@ -8,82 +8,81 @@
  */
 
 /**
- * @var array $sections
- * @var string $section
+ * @var array $items
  * @var string $text
- * @var bool $enabled
- * @var string $title
- * @var string $summary
- * @var string $sort
- * @var string $mode
  * @var string $base
  * @var string $csrf
  * @var array $pages
  * @var string $notice
  */
-$label = static fn(string $path): string => $path === '' ? t('Root ({:base})', ['base' => (string)$base]) : $path;
 ?>
 <?php if ($notice !== ''): ?>
     <div class="a-alert a-alert--success"><?= htmlspecialchars($notice) ?></div>
 <?php endif; ?>
 
-<div class="a-row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px">
-    <?php foreach ($sections as $path): ?>
-        <a class="a-btn a-btn--<?= $path === $section ? 'primary' : 'ghost' ?> a-btn--sm"
-           href="/admin/content?tab=nav&amp;section=<?= urlencode($path) ?>"><?= htmlspecialchars($label($path)) ?></a>
-    <?php endforeach; ?>
-</div>
+<style>
+    .docs-nav-editor__head,
+    .docs-nav-editor__row {
+        display: grid;
+        grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.6fr) auto;
+        gap: 8px;
+        align-items: center;
+    }
+    .docs-nav-editor__head {
+        padding: 0 2px 6px;
+        color: var(--color-text-muted);
+        font-size: 0.78rem;
+    }
+    .docs-nav-editor__rows {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .docs-nav-editor__actions {
+        display: flex;
+        gap: 2px;
+    }
+    .docs-nav-editor__actions .a-btn {
+        min-width: 30px;
+        padding: 0 6px;
+    }
+    @media (max-width: 860px) {
+        .docs-nav-editor__head { display: none; }
+        .docs-nav-editor__row {
+            grid-template-columns: 1fr;
+            padding: 8px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--color-radius);
+        }
+    }
+</style>
 
-<form method="post" action="<?= htmlspecialchars($base) ?>/-/nav">
+<p class="a-hint" style="margin:0 0 16px">
+    <?= t('Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.') ?>
+</p>
+
+<form method="post" action="<?= htmlspecialchars($base) ?>/-/nav" id="docs-nav-form">
     <?= $csrf ?>
-    <input type="hidden" name="section" value="<?= htmlspecialchars($section) ?>">
+    <input type="hidden" name="nav_js" id="docs-nav-js" value="0">
+    <input type="hidden" name="items" id="docs-nav-items" value="<?= htmlspecialchars((string)json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
 
     <div class="a-field">
-        <span class="a-label"><?= t('Sidebar mode') ?></span>
-        <label class="a-check">
-            <input type="radio" name="mode" value="manual" <?= $mode !== 'auto' ? 'checked' : '' ?>>
-            <span><?= t('Write entries by hand') ?></span>
-        </label>
-        <label class="a-check">
-            <input type="radio" name="mode" value="auto" <?= $mode === 'auto' ? 'checked' : '' ?>>
-            <span><?= t('Build it from the directory') ?></span>
-        </label>
-        <p class="a-hint"><?= t('Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.') ?></p>
-    </div>
+        <div class="docs-nav-editor" id="docs-nav-editor">
+            <div class="docs-nav-editor__head" aria-hidden="true">
+                <span><?= t('Label') ?></span>
+                <span><?= t('Target') ?></span>
+                <span></span>
+            </div>
+            <div class="docs-nav-editor__rows" id="docs-nav-rows"></div>
+        </div>
 
-    <div class="a-field">
-        <label class="a-check">
-            <input type="checkbox" name="enabled" value="1" <?= $enabled ? 'checked' : '' ?>>
-            <span><?= t('Show a sidebar in this directory') ?></span>
-        </label>
-    </div>
+        <div class="a-actions" style="margin-top:10px">
+            <button type="button" class="a-btn a-btn--ghost a-btn--sm" id="docs-nav-add"><?= t('Add entry') ?></button>
+        </div>
 
-    <?php if ($section !== ''): ?>
-    <div class="a-field">
-        <label class="a-label" for="nav_title"><?= t('Directory title') ?></label>
-        <input id="nav_title" class="a-input" name="title" value="<?= htmlspecialchars($title) ?>">
-        <p class="a-hint"><?= t('Group heading. Empty means the title of the directory index page, or the slug with spaces.') ?></p>
-    </div>
-
-    <div class="a-field">
-        <label class="a-label" for="nav_summary"><?= t('Directory summary') ?></label>
-        <input id="nav_summary" class="a-input" name="summary" value="<?= htmlspecialchars($summary) ?>">
-    </div>
-
-    <div class="a-field">
-        <label class="a-label" for="nav_sort"><?= t('Sort order') ?></label>
-        <input id="nav_sort" class="a-input" type="number" name="sort_order" value="<?= htmlspecialchars($sort) ?>">
-        <p class="a-hint"><?= t('Smaller numbers come first. Empty follows the first page in the group.') ?></p>
-    </div>
-
-    <?php endif; ?>
-    <div class="a-field">
-        <label class="a-label" for="nav_items"><?= t('Sidebar entries') ?></label>
-        <textarea id="nav_items" class="a-input a-textarea a-mono" name="items" rows="14"
-                  placeholder="Overview | local-docs/index&#10;  Install | local-docs/install&#10;  Upgrade | local-docs/upgrade"><?= htmlspecialchars($text) ?></textarea>
-        <p class="a-hint">
-            <?= t('Manual mode only. One entry per line: <code>title | target</code>. Indent two spaces for a sub-level; add <code>hide</code> as a third column to keep the entry out of the public page. The target is a page slug (like <code>local-docs/install</code>) or a full URL.') ?>
-        </p>
+        <label class="a-label" for="docs-nav-text" style="margin-top:18px"><?= t('Or edit as text') ?></label>
+        <textarea id="docs-nav-text" class="a-input a-textarea a-mono" name="items_text" rows="10" data-nav-fallback><?= htmlspecialchars($text) ?></textarea>
+        <p class="a-hint"><?= t('One entry per line: label | target. Used when JavaScript is off.') ?></p>
     </div>
 
     <div class="a-actions">
@@ -99,3 +98,15 @@ $label = static fn(string $path): string => $path === '' ? t('Root ({:base})', [
         <?php endforeach; ?>
     </p>
 </div>
+
+<template id="docs-nav-row-template">
+    <div class="docs-nav-editor__row">
+        <input class="a-input" type="text" data-nav-label maxlength="120" placeholder="<?= htmlspecialchars(t('Label')) ?>" aria-label="<?= htmlspecialchars(t('Label')) ?>">
+        <input class="a-input a-mono" type="text" data-nav-href maxlength="500" placeholder="<?= htmlspecialchars(t('Target')) ?>" aria-label="<?= htmlspecialchars(t('Target')) ?>">
+        <div class="docs-nav-editor__actions">
+            <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-nav-up aria-label="<?= htmlspecialchars(t('Move up')) ?>" title="<?= htmlspecialchars(t('Move up')) ?>">↑</button>
+            <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-nav-down aria-label="<?= htmlspecialchars(t('Move down')) ?>" title="<?= htmlspecialchars(t('Move down')) ?>">↓</button>
+            <button type="button" class="a-btn a-btn--danger a-btn--sm" data-nav-remove aria-label="<?= htmlspecialchars(t('Remove')) ?>" title="<?= htmlspecialchars(t('Remove')) ?>">×</button>
+        </div>
+    </div>
+</template>

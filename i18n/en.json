@@ -14,6 +14,7 @@
     "Draft": "Draft",
     "Edit: {:title}": "Edit: {:title}",
     "Group heading. Empty means the title of the directory index page, or the slug with spaces.": "Group heading. Empty means the title of the directory index page, or the slug with spaces.",
+    "Hide": "Hide",
     "In-site documentation: write guides inside {:sitename}, no separate docs site needed": "In-site documentation: write guides inside {:sitename}, no separate docs site needed",
     "Install, integrate, and extend Nomen.": "Install, integrate, and extend Nomen.",
     "Leave empty to build it from the title": "Leave empty to build it from the title",
@@ -34,6 +35,8 @@
     "Published": "Published",
     "Root ({:base})": "Root ({:base})",
     "Show a sidebar in this directory": "Show a sidebar in this directory",
+    "Show navigation": "Show navigation",
+    "Show page contents": "Show page contents",
     "Shown in the docs list; one line is enough.": "Shown in the docs list; one line is enough.",
     "Sidebar entries": "Sidebar entries",
     "Sidebar mode": "Sidebar mode",
@@ -50,7 +53,11 @@
     "View on site": "View on site",
     "Write entries by hand": "Write entries by hand",
     "{:count} pages": "{:count} pages",
-    "Hide": "Hide",
-    "Show navigation": "Show navigation",
-    "Show page contents": "Show page contents"
+    "Navigation": "Navigation",
+    "Toggle section": "Toggle section",
+    "Navigation saved": "Navigation saved",
+    "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.",
+    "Add entry": "Add entry",
+    "Or edit as text": "Or edit as text",
+    "One entry per line: label | target. Used when JavaScript is off.": "One entry per line: label | target. Used when JavaScript is off."
 }

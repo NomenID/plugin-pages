@@ -20,6 +20,8 @@ class Markdown
     // 渲染规则改了就把版本 +1，别让旧 HTML 继续命中
     private const CACHE_VERSION = '1';
 
+    private const DOC_CACHE_VERSION = '1';
+
     private const CACHE_TTL = 7 * 24 * 3600;
 
     /** @var array<int, array{level:int,id:string,text:string}> 最近一次 render 收集到的标题 */
@@ -54,6 +56,50 @@ class Markdown
         return self::renderNow($text, $toc);
     }
 
+    /**
+     * 文档页专用：把 h2 切成可以折叠的 section，正文首段留在 section 外面。
+     * 普通 Markdown 渲染（首页、许可页）继续用 render()，不会多出包裹层。
+     *
+     * @param array<int, array{level:int,id:string,text:string}>|null $toc
+     */
+    public static function renderDocument(string $text, ?array &$toc = null): string
+    {
+        $text = str_replace(["\r\n", "\r", "\x00"], ["\n", "\n", ''], $text);
+        $key = 'pages:doc:v' . self::DOC_CACHE_VERSION . ':' . \Nomen\Src\I18n::locale() . ':' . sha1($text);
+
+        $cached = Cache::remember($key, self::CACHE_TTL, static function () use ($text): array {
+            $built = [];
+            $html = self::renderDocumentNow($text, $built);
+
+            return ['html' => $html, 'toc' => $built];
+        });
+
+        if (is_array($cached) && isset($cached['html'])) {
+            if ($toc !== null) {
+                $toc = is_array($cached['toc'] ?? null) ? $cached['toc'] : [];
+            }
+
+            return (string)$cached['html'];
+        }
+
+        return self::renderDocumentNow($text, $toc);
+    }
+
+    /** @param array<int, array{level:int,id:string,text:string}>|null $toc */
+    private static function renderDocumentNow(string $text, ?array &$toc = null): string
+    {
+        self::$toc = [];
+        self::$anchors = [];
+
+        $html = self::blocks(explode("\n", $text), true);
+
+        if ($toc !== null) {
+            $toc = self::$toc;
+        }
+
+        return $html;
+    }
+
     /** @param array<int, array{level:int,id:string,text:string}>|null $toc */
     private static function renderNow(string $text, ?array &$toc = null): string
     {
@@ -69,11 +115,12 @@ class Markdown
         return $html;
     }
 
-    private static function blocks(array $lines): string
+    private static function blocks(array $lines, bool $sections = false): string
     {
         $out = [];
         $i = 0;
         $n = count($lines);
+        $openSection = false;
 
         while ($i < $n) {
             $line = $lines[$i];
@@ -112,7 +159,23 @@ class Markdown
                 if ($level === 2 || $level === 3) {
                     self::$toc[] = ['level' => $level, 'id' => $id, 'text' => $plain];
                 }
-                $out[] = '<h' . $level . ' id="' . $id . '">' . self::inline($m[2]) . '</h' . $level . '>';
+
+                if ($sections && $level === 2) {
+                    if ($openSection) {
+                        $out[] = '</div></section>';
+                    }
+                    $out[] = '<section class="docs-section" data-section="' . $id . '">'
+                        . '<div class="docs-section__head"><h2 id="' . $id . '">' . self::inline($m[2]) . '</h2>'
+                        . '<button type="button" class="docs-section__toggle" aria-expanded="true"'
+                        . ' aria-controls="' . $id . '-body" aria-label="' . self::e(t('Toggle section')) . '">'
+                        . '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">'
+                        . '<path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"'
+                        . ' stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'
+                        . '<div class="docs-section__body" id="' . $id . '-body">';
+                    $openSection = true;
+                } else {
+                    $out[] = '<h' . $level . ' id="' . $id . '">' . self::inline($m[2]) . '</h' . $level . '>';
+                }
                 $i++;
                 continue;
             }
@@ -147,6 +210,10 @@ class Markdown
                 $i++;
             }
             $out[] = '<p>' . self::inline(implode("\n", $para)) . '</p>';
+        }
+
+        if ($sections && $openSection) {
+            $out[] = '</div></section>';
         }
 
         return implode("\n", $out);

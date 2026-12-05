@@ -11,6 +11,7 @@ namespace Nomen\Plugin\Pages;
 
 use Nomen\Src\Cache;
 use Nomen\Src\Hooks;
+use Nomen\Src\NomenCode;
 use Nomen\Src\Plugins;
 
 class Plugin
@@ -18,6 +19,8 @@ class Plugin
     public static function boot(): void
     {
         $base = self::basePath();
+
+        NomenCode::register('redirect');
 
         Plugins::route('GET', $base, [Controller::class, 'index']);
         Plugins::route('GET', $base . '/new', [Controller::class, 'create'], ['auth', 'admin']);
@@ -54,6 +57,12 @@ class Plugin
 
         Api::boot();
         Admin::register();
+
+        $request = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '');
+        $page = (string)($_GET['page'] ?? '');
+        if (str_starts_with($request, '/admin/content') || $page === 'admin/content') {
+            Plugins::script('pages', 'admin-nav.js');
+        }
     }
 
     /**

@@ -29,7 +29,7 @@ class Admin
                 ['id' => 'all', 'label' => 'All', 'handler' => static fn(): string => self::renderList('all')],
                 ['id' => 'published', 'label' => 'Published', 'handler' => static fn(): string => self::renderList('published')],
                 ['id' => 'draft', 'label' => 'Drafts', 'handler' => static fn(): string => self::renderList('draft')],
-                ['id' => 'nav', 'label' => 'Sidebars', 'handler' => static fn(): string => self::renderNav()],
+                ['id' => 'nav', 'label' => 'Navigation', 'handler' => static fn(): string => self::renderNav()],
             ],
         ]);
     }
@@ -80,31 +80,21 @@ class Admin
         ]);
     }
 
-    /** 每个目录一份侧边栏；没挂菜单的目录不显示侧边栏 */
+    /** 全站共用一份文档导航；条目顺序就是页面左侧的顺序 */
     public static function renderNav(): string
     {
-        $sections = Store::sections(true);
-        $section = trim((string)($_GET['section'] ?? ''), '/');
-        if (!in_array($section, $sections, true)) {
-            $section = '';
-        }
-
-        $row = Store::menuRow($section);
-        $items = $row === null ? null : json_decode((string)$row['items'], true);
+        $items = Store::nav();
 
         return self::view('admin-nav', [
-            'sections' => $sections,
-            'section'  => $section,
-            'text'     => Menu::textOf(is_array($items) ? $items : null),
-            'enabled'  => $row === null ? false : (int)$row['enabled'] === 1,
-            'title'    => $row === null ? '' : (string)$row['title'],
-            'summary'  => $row === null ? '' : (string)$row['summary'],
-            'sort'     => $row === null || $row['sort_order'] === null ? '' : (string)$row['sort_order'],
-            'mode'     => $row === null ? 'manual' : (string)$row['mode'],
-            'base'     => Plugin::basePath(),
-            'csrf'     => Csrf::field(),
-            'pages'    => Store::all(true),
-            'notice'   => (string)(Session::getFlash('pages_success') ?: ''),
+            'items'  => $items,
+            'text'   => implode(PHP_EOL, array_map(
+                static fn(array $item): string => $item['label'] . ' | ' . $item['href'],
+                $items
+            )),
+            'base'   => Plugin::basePath(),
+            'csrf'   => Csrf::field(),
+            'pages'  => Store::all(true),
+            'notice' => (string)(Session::getFlash('pages_success') ?: ''),
         ]);
     }
 

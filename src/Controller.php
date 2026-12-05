@@ -10,9 +10,11 @@
 namespace Nomen\Plugin\Pages;
 
 use Nomen\Src\ActivityLog;
+use Nomen\Src\Brand;
 use Nomen\Src\Cache;
 use Nomen\Src\Csrf;
 use Nomen\Src\Hooks;
+use Nomen\Src\NomenCode;
 use Nomen\Src\Response;
 use Nomen\Src\Router;
 use Nomen\Src\Session;
@@ -26,6 +28,7 @@ class Controller
 
         self::render('index', [
             'groups' => Store::indexGroups($isAdmin),
+            'nav' => Store::nav(),
             'base' => $base,
             'isAdmin' => $isAdmin,
             'notice' => Session::getFlash('pages_success'),
@@ -58,47 +61,125 @@ class Controller
         }
 
         $pages = Store::all($isAdmin);
-        $sidebar = Store::sidebarFor((string)$page['slug'], $isAdmin);
+        $nav = Store::nav();
+
+        $parsed = NomenCode::parse((string)$page['body'], ['slug' => (string)$page['slug']]);
+        $redirect = NomenCode::first($parsed, 'redirect');
+        if ($redirect !== null) {
+            $target = (string)($redirect['args']['target'] ?? $redirect['positional'][0] ?? '');
+            $status = self::redirectStatus((string)($redirect['args']['way'] ?? ''));
+            if (self::safeRedirect($target)) {
+                self::logRedirect((string)$page['slug'], $target);
+                Response::redirect($target, $status);
+                return;
+            }
+            error_log('[pages] ' . $page['slug'] . ' 的 redirect 目标不合法：' . $target);
+        }
 
         $toc = [];
-        $article = Markdown::render((string)$page['body'], $toc);
+        $article = Markdown::renderDocument((string)($parsed['text'] ?? $page['body']), $toc);
 
         self::render('page', [
             'page' => $page,
             'pages' => $pages,
-            'menu' => $sidebar['items'] ?? null,
-            'menuMode' => $sidebar['mode'] ?? 'manual',
+            'nav' => $nav,
             'base' => Plugin::basePath(),
             'isAdmin' => $isAdmin,
             'article' => $article,
             'toc' => $toc,
             'panes' => self::hiddenPanes(),
             'crumbs' => Nav::crumbs($page, Plugin::basePath()),
-            'pager' => Nav::pager($sidebar['items'] ?? null, (string)$page['slug'], $pages),
+            'pager' => Nav::pager($nav, (string)$page['slug'], $pages),
             'notice' => Session::getFlash('pages_success'),
         ], (string)$page['title']);
     }
 
-    /** 后台保存某个目录的侧边栏 */
+    /** 后台保存全站文档导航 */
     public static function saveNav(): void
     {
         self::requireCsrf();
 
-        $section = trim((string)($_POST['section'] ?? ''), '/');
-        $items = Menu::parse((string)($_POST['items'] ?? ''));
-        $sort = trim((string)($_POST['sort_order'] ?? ''));
+        $items = [];
+        $decoded = ($_POST['nav_js'] ?? '') === '1'
+            ? json_decode((string)($_POST['items'] ?? ''), true)
+            : null;
+        if (is_array($decoded)) {
+            $items = $decoded;
+        } else {
+            foreach (preg_split('/\R/u', (string)($_POST['items_text'] ?? '')) ?: [] as $line) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#')) {
+                    continue;
+                }
+                [$label, $href] = array_pad(array_map('trim', explode('|', $line, 2)), 2, '');
+                $items[] = ['label' => $label, 'href' => $href];
+            }
+        }
 
-        Store::saveMenu($section, [
-            'title' => mb_substr(trim((string)($_POST['title'] ?? '')), 0, 255),
-            'summary' => mb_substr(trim((string)($_POST['summary'] ?? '')), 0, 500),
-            'sort_order' => $sort === '' ? null : (int)$sort,
-            'mode' => ($_POST['mode'] ?? 'manual') === 'auto' ? 'auto' : 'manual',
-            'items' => (string)json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'enabled' => !empty($_POST['enabled']),
+        $before = Store::nav();
+        Store::saveNav($items);
+
+        ActivityLog::record([
+            'action'      => 'pages.nav',
+            'category'    => ActivityLog::CAT_PAGES,
+            'target_type' => 'pages',
+            'target_id'   => 'nav',
+            'target_name' => 'docs navigation',
+            'summary'     => '更新文档导航（' . count($before) . ' → ' . count(Store::nav()) . ' 项）',
         ]);
 
-        Session::flash('pages_success', t('Page saved'));
-        Response::redirect('/admin/content?tab=nav&section=' . rawurlencode($section));
+        Session::flash('pages_success', t('Navigation saved'));
+        Response::redirect('/admin/content?tab=nav');
+    }
+
+    private static function redirectStatus(string $way): int
+    {
+        $way = strtolower(trim($way));
+
+        return in_array($way, ['temporary', '302'], true) ? 302 : 301;
+    }
+
+    private static function safeRedirect(string $target): bool
+    {
+        $target = trim($target);
+        if ($target === '' || preg_match('/[\x00-\x1F\\\\]/', $target)) {
+            return false;
+        }
+
+        if (str_starts_with($target, '//')) {
+            return false;
+        }
+
+        if (str_starts_with($target, '/')) {
+            return true;
+        }
+
+        if (preg_match('#^https?://#i', $target) !== 1) {
+            return false;
+        }
+
+        $host = parse_url($target, PHP_URL_HOST);
+        $site = parse_url((string)Brand::get('base_url'), PHP_URL_HOST);
+
+        return is_string($host) && is_string($site) && $host !== '' && strcasecmp($host, $site) === 0;
+    }
+
+    private static function logRedirect(string $slug, string $target): void
+    {
+        $key = 'pages:redirect-log:' . md5($slug . '|' . $target);
+        if (Cache::get($key) !== null) {
+            return;
+        }
+        Cache::put($key, 1, 3600);
+
+        ActivityLog::record([
+            'action'      => 'pages.redirect',
+            'category'    => ActivityLog::CAT_PAGES,
+            'target_type' => 'page',
+            'target_id'   => $slug,
+            'target_name' => $slug,
+            'summary'     => '重定向到 ' . $target,
+        ]);
     }
 
     public static function create(): void
