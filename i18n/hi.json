@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "सभी दस्तावेज़ पृष्ठ यही नेविगेशन साझा करते हैं। क्रम बदलने के लिए तीरों का उपयोग करें; लक्ष्य पृष्ठ स्लग, साइट पथ या पूरा URL है।",
     "Add entry": "प्रविष्टि जोड़ें",
     "Or edit as text": "या टेक्स्ट के रूप में संपादित करें",
-    "One entry per line: label | target. Used when JavaScript is off.": "प्रति पंक्ति एक प्रविष्टि: लेबल | लक्ष्य। JavaScript बंद होने पर उपयोग होता है।"
+    "One entry per line: label | target. Used when JavaScript is off.": "प्रति पंक्ति एक प्रविष्टि: लेबल | लक्ष्य। JavaScript बंद होने पर उपयोग होता है।",
+    "The page you are looking for does not exist.": "जिस पेज को आप खोज रहे हैं वह मौजूद नहीं है।",
+    "Create this page": "यह पेज बनाएँ",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "टूटे लिंक पर अंतर्निहित 404 पेज दिखता है। इसे बदलने के लिए {:base}/404 पर एक पेज बनाएँ।"
 }

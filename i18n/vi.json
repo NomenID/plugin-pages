@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Mọi trang tài liệu dùng chung điều hướng này. Dùng mũi tên để đổi thứ tự; đích là slug trang, đường dẫn trong site hoặc URL đầy đủ.",
     "Add entry": "Thêm mục",
     "Or edit as text": "Hoặc sửa dạng văn bản",
-    "One entry per line: label | target. Used when JavaScript is off.": "Mỗi dòng một mục: nhãn | đích. Dùng khi JavaScript bị tắt."
+    "One entry per line: label | target. Used when JavaScript is off.": "Mỗi dòng một mục: nhãn | đích. Dùng khi JavaScript bị tắt.",
+    "The page you are looking for does not exist.": "Trang bạn đang tìm không tồn tại.",
+    "Create this page": "Tạo trang này",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Liên kết hỏng sẽ hiển thị trang 404 mặc định. Tạo một trang tại {:base}/404 để thay thế."
 }

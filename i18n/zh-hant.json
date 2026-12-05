@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "所有文件頁面共用這份導覽。用箭頭調整順序；目標可以寫頁面位址、站內路徑或完整網址。",
     "Add entry": "新增項目",
     "Or edit as text": "或者以文字編輯",
-    "One entry per line: label | target. Used when JavaScript is off.": "一行一項：標題 | 目標。沒有 JavaScript 時使用這裡。"
+    "One entry per line: label | target. Used when JavaScript is off.": "一行一項：標題 | 目標。沒有 JavaScript 時使用這裡。",
+    "The page you are looking for does not exist.": "你造訪的頁面不存在。",
+    "Create this page": "建立這個頁面",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "連結失效時會顯示內建的 404 頁面。在 {:base}/404 建立頁面即可替換它。"
 }

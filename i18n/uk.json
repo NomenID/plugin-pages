@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Усі сторінки документації використовують цю навігацію. Стрілками змінюйте порядок; ціль — слаг сторінки, шлях сайту або повна URL-адреса.",
     "Add entry": "Додати пункт",
     "Or edit as text": "Або редагувати як текст",
-    "One entry per line: label | target. Used when JavaScript is off.": "Один пункт у рядку: назва | ціль. Використовується, коли JavaScript вимкнено."
+    "One entry per line: label | target. Used when JavaScript is off.": "Один пункт у рядку: назва | ціль. Використовується, коли JavaScript вимкнено.",
+    "The page you are looking for does not exist.": "Сторінка, яку ви шукаєте, не існує.",
+    "Create this page": "Створити цю сторінку",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Для битих посилань показується вбудована сторінка 404. Створіть сторінку за адресою {:base}/404, щоб її замінити."
 }

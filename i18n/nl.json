@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Alle documentatiepagina's delen deze navigatie. Gebruik de pijlen om te herordenen; het doel is een pagina-slug, een sitepad of een volledige URL.",
     "Add entry": "Item toevoegen",
     "Or edit as text": "Of als tekst bewerken",
-    "One entry per line: label | target. Used when JavaScript is off.": "Eén item per regel: label | doel. Wordt gebruikt als JavaScript uit staat."
+    "One entry per line: label | target. Used when JavaScript is off.": "Eén item per regel: label | doel. Wordt gebruikt als JavaScript uit staat.",
+    "The page you are looking for does not exist.": "De pagina die je zoekt bestaat niet.",
+    "Create this page": "Deze pagina aanmaken",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Bij kapotte links verschijnt de ingebouwde 404-pagina. Maak een pagina op {:base}/404 om die te vervangen."
 }

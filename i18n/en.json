@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.",
     "Add entry": "Add entry",
     "Or edit as text": "Or edit as text",
-    "One entry per line: label | target. Used when JavaScript is off.": "One entry per line: label | target. Used when JavaScript is off."
+    "One entry per line: label | target. Used when JavaScript is off.": "One entry per line: label | target. Used when JavaScript is off.",
+    "The page you are looking for does not exist.": "The page you are looking for does not exist.",
+    "Create this page": "Create this page",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it."
 }

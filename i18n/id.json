@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Semua halaman dokumentasi memakai navigasi ini. Gunakan panah untuk mengurutkan; target adalah slug halaman, jalur situs, atau URL lengkap.",
     "Add entry": "Tambah entri",
     "Or edit as text": "Atau edit sebagai teks",
-    "One entry per line: label | target. Used when JavaScript is off.": "Satu entri per baris: label | target. Dipakai saat JavaScript mati."
+    "One entry per line: label | target. Used when JavaScript is off.": "Satu entri per baris: label | target. Dipakai saat JavaScript mati.",
+    "The page you are looking for does not exist.": "Halaman yang Anda cari tidak ada.",
+    "Create this page": "Buat halaman ini",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Tautan yang rusak menampilkan halaman 404 bawaan. Buat halaman di {:base}/404 untuk menggantinya."
 }

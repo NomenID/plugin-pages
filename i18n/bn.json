@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "সব ডকুমেন্ট পেজ এই নেভিগেশন ব্যবহার করে। ক্রম বদলাতে তীর ব্যবহার করুন; লক্ষ্য হলো পেজ স্লাগ, সাইট পাথ বা সম্পূর্ণ URL।",
     "Add entry": "এন্ট্রি যোগ করুন",
     "Or edit as text": "অথবা টেক্সট হিসেবে সম্পাদনা করুন",
-    "One entry per line: label | target. Used when JavaScript is off.": "প্রতি লাইনে একটি এন্ট্রি: লেবেল | লক্ষ্য। JavaScript বন্ধ থাকলে ব্যবহৃত হয়।"
+    "One entry per line: label | target. Used when JavaScript is off.": "প্রতি লাইনে একটি এন্ট্রি: লেবেল | লক্ষ্য। JavaScript বন্ধ থাকলে ব্যবহৃত হয়।",
+    "The page you are looking for does not exist.": "আপনি যে পেজটি খুঁজছেন সেটি নেই।",
+    "Create this page": "এই পেজটি তৈরি করুন",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "ভাঙা লিংকে অন্তর্নির্মিত 404 পেজ দেখানো হয়। এটি বদলাতে {:base}/404-এ একটি পেজ তৈরি করুন।"
 }

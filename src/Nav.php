@@ -109,6 +109,9 @@ final class Nav
             // 手写菜单里一个条目可以既是页面又有子条目；auto 的目录节点 href 是目录地址，
             // 在 $titles 里查不到，自然跳过，不会把目录当成页面
             $slug = ltrim((string)($item['href'] ?? ''), '/');
+            if ($slug === Store::NOT_FOUND_SLUG) {
+                continue;
+            }
             if ($slug !== '' && isset($titles[$slug])) {
                 $out[] = $slug;
             }
@@ -132,6 +135,9 @@ final class Nav
         $rows = [];
         foreach ($pages as $row) {
             $slug = (string)$row['slug'];
+            if ($slug === Store::NOT_FOUND_SLUG) {
+                continue;
+            }
             if ($prefix !== '' && !str_starts_with($slug, $prefix)) {
                 continue;
             }

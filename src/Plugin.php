@@ -40,6 +40,9 @@ class Plugin
         Plugins::command('pages:sync', [Store::class, 'sync'], '把 content/ 里还没进库的文档页导入');
         Plugins::command('pages:import', [Store::class, 'importCommand'], '从目录导入 Markdown：pages:import <目录> [--prefix=local-docs]');
 
+        // 站点其它地址没命中时也走 404 页面；静态资源和接口在 Controller 里过滤掉
+        Hooks::add('route.not_found', [Controller::class, 'siteNotFound'], 10, 'pages');
+
         // sitemap 定时预生成：站长配了 cron 就按 10 分钟刷新，没配就在请求里现算
         Hooks::add('schedule.tasks', static function (array $tasks): array {
             $tasks[] = [

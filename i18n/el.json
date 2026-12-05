@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Όλες οι σελίδες τεκμηρίωσης μοιράζονται αυτή την πλοήγηση. Χρησιμοποιήστε τα βέλη για σειρά· ο στόχος είναι slug σελίδας, διαδρομή ιστότοπου ή πλήρες URL.",
     "Add entry": "Προσθήκη καταχώρισης",
     "Or edit as text": "Ή επεξεργασία ως κείμενο",
-    "One entry per line: label | target. Used when JavaScript is off.": "Μία καταχώριση ανά γραμμή: ετικέτα | στόχος. Χρησιμοποιείται όταν το JavaScript είναι ανενεργό."
+    "One entry per line: label | target. Used when JavaScript is off.": "Μία καταχώριση ανά γραμμή: ετικέτα | στόχος. Χρησιμοποιείται όταν το JavaScript είναι ανενεργό.",
+    "The page you are looking for does not exist.": "Η σελίδα που ψάχνετε δεν υπάρχει.",
+    "Create this page": "Δημιουργία αυτής της σελίδας",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Οι χαλασμένοι σύνδεσμοι εμφανίζουν την ενσωματωμένη σελίδα 404. Δημιουργήστε μια σελίδα στο {:base}/404 για να την αντικαταστήσετε."
 }

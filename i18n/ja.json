@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "すべてのドキュメントページでこのナビゲーションを共有します。矢印で並べ替え、リンク先にはページのスラッグ、サイト内パス、完全な URL を指定できます。",
     "Add entry": "項目を追加",
     "Or edit as text": "テキストとして編集",
-    "One entry per line: label | target. Used when JavaScript is off.": "1 行に 1 項目：ラベル | リンク先。JavaScript が無効なときに使います。"
+    "One entry per line: label | target. Used when JavaScript is off.": "1 行に 1 項目：ラベル | リンク先。JavaScript が無効なときに使います。",
+    "The page you are looking for does not exist.": "お探しのページは存在しません。",
+    "Create this page": "このページを作成",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "リンク切れのときは組み込みの 404 ページが表示されます。{:base}/404 にページを作成すると置き換えられます。"
 }

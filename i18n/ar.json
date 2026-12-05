@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "تستخدم كل صفحات الوثائق هذا التنقل. استخدم الأسهم لإعادة الترتيب؛ الهدف هو معرف صفحة أو مسار موقع أو رابط كامل.",
     "Add entry": "إضافة عنصر",
     "Or edit as text": "أو التحرير كنص",
-    "One entry per line: label | target. Used when JavaScript is off.": "عنصر واحد في كل سطر: التسمية | الهدف. يُستخدم عند تعطيل JavaScript."
+    "One entry per line: label | target. Used when JavaScript is off.": "عنصر واحد في كل سطر: التسمية | الهدف. يُستخدم عند تعطيل JavaScript.",
+    "The page you are looking for does not exist.": "الصفحة التي تبحث عنها غير موجودة.",
+    "Create this page": "إنشاء هذه الصفحة",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "تعرض الروابط المعطلة صفحة 404 المدمجة. أنشئ صفحة في {:base}/404 لاستبدالها."
 }

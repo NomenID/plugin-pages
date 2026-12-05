@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Все страницы документации используют эту навигацию. Стрелками меняйте порядок; цель — слаг страницы, путь сайта или полный URL.",
     "Add entry": "Добавить пункт",
     "Or edit as text": "Или редактировать как текст",
-    "One entry per line: label | target. Used when JavaScript is off.": "Один пункт в строке: название | цель. Используется, когда JavaScript отключён."
+    "One entry per line: label | target. Used when JavaScript is off.": "Один пункт в строке: название | цель. Используется, когда JavaScript отключён.",
+    "The page you are looking for does not exist.": "Страница, которую вы ищете, не существует.",
+    "Create this page": "Создать эту страницу",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "При битых ссылках показывается встроенная страница 404. Создайте страницу по адресу {:base}/404, чтобы заменить её."
 }

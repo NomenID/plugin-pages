@@ -13,6 +13,7 @@
  * @var string $status
  * @var string $notice
  * @var string $base
+ * @var bool $showNotFoundHint
  */
 $tab = htmlspecialchars($status);
 ?>
@@ -20,6 +21,13 @@ $tab = htmlspecialchars($status);
     <a class="a-btn a-btn--primary a-btn--sm" href="/admin/content?tab=<?= $tab ?>&edit=new"><?= t('New page') ?></a>
     <span class="a-text--muted"><?= htmlspecialchars(t('{:count} pages', ['count' => count($pages)])) ?></span>
 </div>
+
+<?php if (!empty($showNotFoundHint)): ?>
+    <div class="a-alert a-alert--info">
+        <?= t('Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.', ['base' => $base]) ?>
+        <a class="a-link" href="/admin/content?tab=all&amp;edit=new&amp;slug=404"><?= t('Create this page') ?></a>
+    </div>
+<?php endif; ?>
 
 <?php if ($notice !== ''): ?>
     <div class="a-alert a-alert--success"><?= htmlspecialchars($notice) ?></div>

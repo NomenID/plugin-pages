@@ -55,11 +55,59 @@ class Controller
                     Response::redirect(Plugin::basePath() . '/' . $first);
                     return;
                 }
-                Response::error(404);
+                self::notFound($path, true);
                 return;
             }
         }
 
+        self::display($page);
+    }
+
+    /**
+     * 站点其它没有命中的地址也交给这里：有 404 页面就用它，没有就用带文档外壳的缺页视图。
+     * 接口和静态资源留给核心，别让 JSON 客户端收到一页 HTML。
+     */
+    public static function siteNotFound(string $method, string $path): ?bool
+    {
+        if (!in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
+            return null;
+        }
+
+        $path = '/' . trim($path, '/');
+        if (preg_match('#\.[A-Za-z0-9]{1,8}$#', $path)) {
+            return null;
+        }
+
+        foreach (['/api', '/nomen-api', '/bot-api', '/oidc', '/.well-known'] as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                return null;
+            }
+        }
+
+        self::notFound($path, false);
+
+        return false;
+    }
+
+    private static function notFound(string $path, bool $docsPath): void
+    {
+        $page = Store::find(Store::NOT_FOUND_SLUG);
+        if ($page !== null) {
+            self::display($page, true, $docsPath ? $path : '');
+            return;
+        }
+
+        self::renderMissing($path, $docsPath);
+    }
+
+    private static function display(array $page, bool $isNotFound = false, string $missingPath = ''): void
+    {
+        if ($isNotFound) {
+            http_response_code(404);
+            $page['updated_at'] = '';
+        }
+
+        $isAdmin = Router::isAdmin();
         $pages = Store::all($isAdmin);
         $nav = Store::nav();
 
@@ -79,6 +127,11 @@ class Controller
         $toc = [];
         $article = Markdown::renderDocument((string)($parsed['text'] ?? $page['body']), $toc);
 
+        if ($isNotFound && $missingPath !== '' && $isAdmin) {
+            $article .= '<p><a href="' . htmlspecialchars(Plugin::basePath() . '/new?slug=' . rawurlencode(trim($missingPath, '/'))) . '">'
+                . t('Create this page') . '</a></p>';
+        }
+
         self::render('page', [
             'page' => $page,
             'pages' => $pages,
@@ -89,9 +142,50 @@ class Controller
             'toc' => $toc,
             'panes' => self::hiddenPanes(),
             'crumbs' => Nav::crumbs($page, Plugin::basePath()),
-            'pager' => Nav::pager($nav, (string)$page['slug'], $pages),
+            'pager' => $isNotFound ? ['prev' => null, 'next' => null] : Nav::pager($nav, (string)$page['slug'], $pages),
             'notice' => Session::getFlash('pages_success'),
         ], (string)$page['title']);
+    }
+
+    private static function renderMissing(string $path, bool $docsPath): void
+    {
+        http_response_code(404);
+
+        $path = trim($path, '/');
+        $base = Plugin::basePath();
+        $isAdmin = Router::isAdmin();
+
+        $article = '<p>' . t('The page you are looking for does not exist.') . '</p>';
+        if ($path !== '') {
+            $article .= '<p><code>' . htmlspecialchars(mb_substr($path, 0, 200)) . '</code></p>';
+        }
+        $article .= '<p><a href="' . htmlspecialchars($base) . '">' . t('All docs') . '</a></p>';
+        if ($isAdmin && $docsPath && $path !== '') {
+            $article .= '<p><a href="' . htmlspecialchars($base . '/new?slug=' . rawurlencode($path)) . '">'
+                . t('Create this page') . '</a></p>';
+        }
+
+        self::render('page', [
+            'page' => [
+                'id' => 0,
+                'slug' => '',
+                'title' => t('Page not found'),
+                'summary' => '',
+                'status' => 1,
+                'sort_order' => 0,
+                'updated_at' => '',
+            ],
+            'pages' => Store::all(),
+            'nav' => Store::nav(),
+            'base' => $base,
+            'isAdmin' => false,
+            'article' => $article,
+            'toc' => [],
+            'panes' => self::hiddenPanes(),
+            'crumbs' => [['label' => t('Docs'), 'href' => $base]],
+            'pager' => ['prev' => null, 'next' => null],
+            'notice' => '',
+        ], t('Page not found'));
     }
 
     /** 后台保存全站文档导航 */
@@ -184,9 +278,11 @@ class Controller
 
     public static function create(): void
     {
+        $slug = $_GET['slug'] ?? '';
+
         self::form([
             'id' => 0,
-            'slug' => '',
+            'slug' => is_string($slug) ? Store::makeSlug($slug) : '',
             'title' => '',
             'summary' => '',
             'body' => '',
@@ -444,7 +540,7 @@ class Controller
         if ($title === '') {
             return [$data, t('Title is required')];
         }
-        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,99}$/', $slug)) {
+        if (!preg_match('#^[a-z0-9][a-z0-9/-]{0,99}$#', $slug)) {
             return [$data, t('The address may only use lowercase letters, digits, and hyphens')];
         }
         if (in_array($slug, ['new', 'assets', 'sitemap'], true)) {

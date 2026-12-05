@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "همه صفحه‌های مستندات از این ناوبری استفاده می‌کنند. برای تغییر ترتیب از فلش‌ها استفاده کنید؛ مقصد یک اسلاگ صفحه، مسیر سایت یا نشانی کامل است.",
     "Add entry": "افزودن مورد",
     "Or edit as text": "یا ویرایش به صورت متن",
-    "One entry per line: label | target. Used when JavaScript is off.": "هر خط یک مورد: برچسب | مقصد. وقتی JavaScript خاموش است استفاده می‌شود."
+    "One entry per line: label | target. Used when JavaScript is off.": "هر خط یک مورد: برچسب | مقصد. وقتی JavaScript خاموش است استفاده می‌شود.",
+    "The page you are looking for does not exist.": "صفحه‌ای که به دنبال آن هستید وجود ندارد.",
+    "Create this page": "ایجاد این صفحه",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "پیوندهای شکسته صفحهٔ 404 پیش‌فرض را نشان می‌دهند. برای جایگزینی آن صفحه‌ای در {:base}/404 بسازید."
 }

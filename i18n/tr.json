@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Tüm belge sayfaları bu gezinmeyi paylaşır. Sıralamak için okları kullanın; hedef bir sayfa adı, site yolu veya tam URL olabilir.",
     "Add entry": "Girdi ekle",
     "Or edit as text": "Ya da metin olarak düzenle",
-    "One entry per line: label | target. Used when JavaScript is off.": "Her satırda bir girdi: etiket | hedef. JavaScript kapalıyken kullanılır."
+    "One entry per line: label | target. Used when JavaScript is off.": "Her satırda bir girdi: etiket | hedef. JavaScript kapalıyken kullanılır.",
+    "The page you are looking for does not exist.": "Aradığınız sayfa mevcut değil.",
+    "Create this page": "Bu sayfayı oluştur",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Bozuk bağlantılar yerleşik 404 sayfasını gösterir. Değiştirmek için {:base}/404 adresinde bir sayfa oluşturun."
 }

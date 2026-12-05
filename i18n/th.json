@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "ทุกหน้าของเอกสารใช้การนำทางนี้ ใช้ลูกศรเพื่อจัดลำดับ เป้าหมายเป็นสลักของหน้า เส้นทางของไซต์ หรือ URL เต็ม",
     "Add entry": "เพิ่มรายการ",
     "Or edit as text": "หรือแก้ไขเป็นข้อความ",
-    "One entry per line: label | target. Used when JavaScript is off.": "หนึ่งรายการต่อบรรทัด: ป้าย | เป้าหมาย ใช้เมื่อปิด JavaScript"
+    "One entry per line: label | target. Used when JavaScript is off.": "หนึ่งรายการต่อบรรทัด: ป้าย | เป้าหมาย ใช้เมื่อปิด JavaScript",
+    "The page you are looking for does not exist.": "ไม่พบหน้าที่คุณกำลังค้นหา",
+    "Create this page": "สร้างหน้านี้",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "ลิงก์ที่เสียจะแสดงหน้า 404 พื้นฐาน สร้างหน้าที่ {:base}/404 เพื่อแทนที่"
 }

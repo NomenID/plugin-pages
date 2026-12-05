@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "כל עמודי התיעוד משתמשים בניווט הזה. השתמשו בחצים כדי לשנות סדר; היעד הוא slug של עמוד, נתיב באתר או כתובת מלאה.",
     "Add entry": "הוספת פריט",
     "Or edit as text": "או עריכה כטקסט",
-    "One entry per line: label | target. Used when JavaScript is off.": "פריט אחד בכל שורה: תווית | יעד. משמש כש-JavaScript כבוי."
+    "One entry per line: label | target. Used when JavaScript is off.": "פריט אחד בכל שורה: תווית | יעד. משמש כש-JavaScript כבוי.",
+    "The page you are looking for does not exist.": "הדף שחיפשת אינו קיים.",
+    "Create this page": "יצירת הדף הזה",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "קישורים שבורים מציגים את דף ה-404 המובנה. צרו דף בכתובת {:base}/404 כדי להחליף אותו."
 }

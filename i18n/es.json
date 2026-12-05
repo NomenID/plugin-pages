@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Todas las páginas de documentación comparten esta navegación. Usa las flechas para reordenar; el destino es un slug de página, una ruta del sitio o una URL completa.",
     "Add entry": "Añadir entrada",
     "Or edit as text": "O editar como texto",
-    "One entry per line: label | target. Used when JavaScript is off.": "Una entrada por línea: etiqueta | destino. Se usa cuando JavaScript está desactivado."
+    "One entry per line: label | target. Used when JavaScript is off.": "Una entrada por línea: etiqueta | destino. Se usa cuando JavaScript está desactivado.",
+    "The page you are looking for does not exist.": "La página que buscas no existe.",
+    "Create this page": "Crear esta página",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Los enlaces rotos muestran la página 404 integrada. Crea una página en {:base}/404 para reemplazarla."
 }

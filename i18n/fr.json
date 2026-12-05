@@ -59,5 +59,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "Toutes les pages de documentation partagent cette navigation. Utilisez les flèches pour réordonner ; la cible est un slug de page, un chemin du site ou une URL complète.",
     "Add entry": "Ajouter une entrée",
     "Or edit as text": "Ou modifier en texte",
-    "One entry per line: label | target. Used when JavaScript is off.": "Une entrée par ligne : libellé | cible. Utilisé lorsque JavaScript est désactivé."
+    "One entry per line: label | target. Used when JavaScript is off.": "Une entrée par ligne : libellé | cible. Utilisé lorsque JavaScript est désactivé.",
+    "The page you are looking for does not exist.": "La page que vous recherchez n'existe pas.",
+    "Create this page": "Créer cette page",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "Les liens rompus affichent la page 404 intégrée. Créez une page à {:base}/404 pour la remplacer."
 }

@@ -60,5 +60,8 @@
     "Every docs page shares this navigation. Use the arrows to reorder; the target is a page slug, a site path, or a full URL.": "所有文档页面共用这份导航。用箭头调整顺序；目标可以写页面地址、站内路径或完整网址。",
     "Add entry": "添加条目",
     "Or edit as text": "或者按文本编辑",
-    "One entry per line: label | target. Used when JavaScript is off.": "一行一条：标题 | 目标。没有 JavaScript 时用这里。"
+    "One entry per line: label | target. Used when JavaScript is off.": "一行一条：标题 | 目标。没有 JavaScript 时用这里。",
+    "The page you are looking for does not exist.": "你访问的页面不存在。",
+    "Create this page": "创建这个页面",
+    "Broken links show the built-in not-found page. Create a page at {:base}/404 to replace it.": "链接失效时会显示内置的 404 页面。在 {:base}/404 建一个页面即可替换它。"
 }

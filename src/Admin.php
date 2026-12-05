@@ -49,9 +49,10 @@ class Admin
 
         $edit = isset($_GET['edit']) ? (string)$_GET['edit'] : '';
         if ($edit === 'new') {
+            $slug = $_GET['slug'] ?? '';
             return self::renderEditor([
                 'id' => 0,
-                'slug' => '',
+                'slug' => is_string($slug) ? Store::makeSlug($slug) : '',
                 'title' => '',
                 'summary' => '',
                 'body' => '',
@@ -77,6 +78,7 @@ class Admin
             'status' => $status,
             'notice' => (string)(Session::getFlash('pages_success') ?: ''),
             'base'   => Plugin::basePath(),
+            'showNotFoundHint' => $status === 'all' && Store::find(Store::NOT_FOUND_SLUG, true) === null,
         ]);
     }
 

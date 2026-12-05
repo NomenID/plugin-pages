@@ -19,6 +19,9 @@ use PDOException;
 
 class Store
 {
+    /** 站内 404 页面固定用这个地址 */
+    public const NOT_FOUND_SLUG = '404';
+
     private const CACHE_TTL = 600;
 
     private static bool $ready = false;
@@ -309,6 +312,10 @@ class Store
 
         foreach (self::all($includeDrafts) as $page) {
             $slug = (string)$page['slug'];
+            if ($slug === self::NOT_FOUND_SLUG) {
+                continue;
+            }
+
             $pos = strpos($slug, '/');
 
             if ($pos === false) {
