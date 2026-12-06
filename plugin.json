@@ -21,6 +21,16 @@
             "config": "base_path"
         }
     },
+    "lifecycle": {
+        "install": [
+            "Nomen\\Plugin\\Pages\\Lifecycle",
+            "install"
+        ],
+        "upgrade": [
+            "Nomen\\Plugin\\Pages\\Lifecycle",
+            "upgrade"
+        ]
+    },
     "boot": [
         "Nomen\\Plugin\\Pages\\Plugin",
         "boot"

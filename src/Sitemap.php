@@ -38,6 +38,10 @@ final class Sitemap
 
         foreach ($pages as $page) {
             $slug = (string)$page['slug'];
+            if ($slug === Store::MAIN_PAGE_SLUG) {
+                $latest = max($latest, substr((string)($page['updated_at'] ?? ''), 0, 10));
+                continue;
+            }
             if ($slug === Store::NOT_FOUND_SLUG || Store::isInternal($slug)) {
                 continue;
             }

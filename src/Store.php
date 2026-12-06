@@ -24,6 +24,11 @@ class Store
     /** 站内 404 页面固定用这个地址 */
     public const NOT_FOUND_SLUG = '404';
 
+    /** 文档首页：/w 显示这一页，和别的页面一样存在 pages 表里 */
+    public const MAIN_PAGE_SLUG = 'nomenpages:main_page';
+
+    public const MAIN_PAGE_TITLE = 'NomenPages:Main Page';
+
     private const CACHE_TTL = 600;
 
     private static bool $ready = false;
@@ -127,6 +132,19 @@ class Store
 
         $db->exec($navDdl);
         self::seedNav($db);
+
+        $metaDdl = $dialect->isSqlite()
+            ? 'CREATE TABLE IF NOT EXISTS page_meta (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT \'\'
+            )'
+            : 'CREATE TABLE IF NOT EXISTS `page_meta` (
+                `name` VARCHAR(64) NOT NULL,
+                `value` VARCHAR(255) NOT NULL DEFAULT \'\',
+                PRIMARY KEY (`name`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+        $db->exec($metaDdl);
 
         $revisionDdl = $dialect->isSqlite()
             ? "CREATE TABLE IF NOT EXISTS page_revisions (
@@ -501,15 +519,71 @@ class Store
         $segments = [];
 
         foreach (explode('/', $value) as $segment) {
-            // 点号是合法字符：版本页用 version/1.8.4 这种地址
-            $segment = preg_replace('/[^a-z0-9.-]+/', '-', $segment) ?? '';
-            $segment = trim($segment, '.-');
+            // 标题里的空格写成下划线；冒号留给 NomenPages:Main Page 这种前缀
+            $segment = preg_replace('/\s+/u', '_', $segment) ?? '';
+            $segment = preg_replace('/[^a-z0-9._:-]+/', '-', $segment) ?? '';
+            $segment = trim($segment, '.-_:');
             if ($segment !== '') {
                 $segments[] = $segment;
             }
         }
 
         return substr(implode('/', $segments), 0, 191);
+    }
+
+    public static function meta(string $name): ?string
+    {
+        $stmt = self::db()->prepare('SELECT value FROM page_meta WHERE name = :name LIMIT 1');
+        $stmt->execute([':name' => $name]);
+        $value = $stmt->fetchColumn();
+
+        return $value === false ? null : (string)$value;
+    }
+
+    public static function setMeta(string $name, string $value): void
+    {
+        $db = self::db();
+        $sql = 'INSERT INTO page_meta (name, value) VALUES (:name, :value) '
+            . Database::dialectFor($db)->upsert(['name'], 'value = :updated');
+        $stmt = $db->prepare($sql);
+        $stmt->execute([':name' => $name, ':value' => $value, ':updated' => $value]);
+    }
+
+    /**
+     * 文档首页按普通页面存在库里。装好 / 升级后第一次打开 /w 时补建；
+     * 建过一次就记进 page_meta，之后删掉首页也不会再自己长回来。
+     */
+    public static function ensureMainPage(): bool
+    {
+        self::db();
+
+        if (self::meta('main_page_seeded') !== null) {
+            return false;
+        }
+
+        $created = false;
+
+        try {
+            if (self::find(self::MAIN_PAGE_SLUG, true) === null) {
+                $page = self::pageFromSeedFile(__DIR__ . '/../content/main-page.md');
+                if ($page === null) {
+                    return false;
+                }
+
+                $page['slug'] = self::MAIN_PAGE_SLUG;
+                $page['title'] = self::MAIN_PAGE_TITLE;
+                self::create($page, 0);
+                $created = true;
+            }
+
+            self::setMeta('main_page_seeded', Time::now());
+        } catch (\Throwable $e) {
+            error_log('[pages] 创建文档首页失败：' . $e->getMessage());
+
+            return false;
+        }
+
+        return $created;
     }
 
     /** 只补缺，不覆盖已经在库里改过的页面。 */
@@ -528,38 +602,63 @@ class Store
         $files = glob(__DIR__ . '/../content/*.md') ?: [];
         sort($files);
         $inserted = 0;
+        $sql = Database::dialectFor($db)->insertIgnore(
+            'INSERT IGNORE INTO pages (slug, title, summary, body, status, sort_order)
+             VALUES (:slug, :title, :summary, :body, 1, :sort_order)'
+        );
 
         foreach ($files as $file) {
-            $raw = (string)file_get_contents($file);
-            [$meta, $body] = self::frontmatter($raw);
-
-            $slug = self::makeSlug((string)($meta['slug'] ?? basename($file, '.md')));
-            if ($slug === '') {
+            $page = self::pageFromSeedFile($file);
+            if ($page === null) {
+                continue;
+            }
+            // 首页建过一次就不再补；站长删掉它是有意的
+            if ($page['slug'] === self::MAIN_PAGE_SLUG && self::meta('main_page_seeded') !== null) {
                 continue;
             }
 
-            $title = trim((string)($meta['title'] ?? str_replace('-', ' ', ucfirst($slug))));
-            if ($title === '') {
-                continue;
-            }
-
-            $stmt = $db->prepare(
-                Database::dialectFor($db)->insertIgnore(
-                    'INSERT IGNORE INTO pages (slug, title, summary, body, status, sort_order)
-                     VALUES (:slug, :title, :summary, :body, 1, :sort_order)'
-                )
-            );
+            $stmt = $db->prepare($sql);
             $stmt->execute([
-                ':slug' => $slug,
-                ':title' => $title,
-                ':summary' => trim((string)($meta['summary'] ?? '')),
-                ':body' => $body,
-                ':sort_order' => (int)($meta['sort'] ?? 0),
+                ':slug' => $page['slug'],
+                ':title' => $page['title'],
+                ':summary' => $page['summary'],
+                ':body' => $page['body'],
+                ':sort_order' => $page['sort_order'],
             ]);
             $inserted += $stmt->rowCount();
         }
 
         return $inserted;
+    }
+
+    /** @return array{slug:string,title:string,summary:string,body:string,status:int,sort_order:int}|null */
+    private static function pageFromSeedFile(string $file): ?array
+    {
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $raw = (string)file_get_contents($file);
+        [$meta, $body] = self::frontmatter($raw);
+
+        $slug = self::makeSlug((string)($meta['slug'] ?? basename($file, '.md')));
+        if ($slug === '') {
+            return null;
+        }
+
+        $title = trim((string)($meta['title'] ?? str_replace('-', ' ', ucfirst($slug))));
+        if ($title === '') {
+            return null;
+        }
+
+        return [
+            'slug' => $slug,
+            'title' => $title,
+            'summary' => trim((string)($meta['summary'] ?? '')),
+            'body' => $body,
+            'status' => 1,
+            'sort_order' => (int)($meta['sort'] ?? 0),
+        ];
     }
 
     /**
@@ -747,14 +846,15 @@ class Store
         return $page === null ? null : (string)$page['body'];
     }
 
-    /** 站内保留页：下划线开头的配置页和 templates/ 模板，不进索引、导航和 sitemap。 */
+    /** 站内保留页：下划线开头的配置页、templates/ 模板和文档首页，不进索引、导航和 sitemap。 */
     public static function isInternal(string $slug): bool
     {
         $slug = strtolower(trim($slug, '/'));
 
         return $slug !== '' && ($slug[0] === '_'
             || str_starts_with($slug, 'templates/')
-            || str_starts_with($slug, 'template:'));
+            || str_starts_with($slug, 'template:')
+            || $slug === self::MAIN_PAGE_SLUG);
     }
 
     /**
@@ -1036,7 +1136,7 @@ class Store
 
     private static function humanize(string $segment): string
     {
-        return ucfirst(str_replace('-', ' ', $segment));
+        return ucfirst(str_replace(['-', '_'], ' ', $segment));
     }
 
     /** @return array<int, string> */

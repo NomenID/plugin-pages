@@ -17,7 +17,15 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 }
 ```
 
-装完打开 `/w`。第一次访问会自动建 `pages` 表，并把 `content/` 里的初始文档导进去（只有「欢迎」和「沙盒」两页，完整文档维护在 Nomen 官方站）；表已经存在就不会再导。后来新增的文档用 `php bin/nomen plugins pages:sync` 补，只补缺，不覆盖已经在站内改过的页面。
+装完打开 `/w`。第一次访问会自动建 `pages` 表，并把 `content/` 里的初始文档导进去（「首页」「欢迎」「沙盒」三页，完整文档维护在 Nomen 官方站）；表已经存在就不会再导。后来新增的文档用 `php bin/nomen plugins pages:sync` 补，只补缺，不覆盖已经在站内改过的页面。
+
+## 首页
+
+`/w` 显示的是普通页面 `NomenPages:Main Page`（地址 `nomenpages:main_page`）。装好或升级后第一次打开 `/w` 会自动建出来；点右上角「编辑」就能改，和其他页面一样保存。
+
+默认正文里用 `@pages` 列出文档目录。这个指令可以写在任意页面里，不想要目录就删掉那一行。首页不出现在左侧栏、目录列表和 sitemap 里，直接访问 `/w/nomenpages:main_page` 也能打开。
+
+标题里的空格写成下划线；访问带空格或大写的地址会 301 到规范地址。首页靠 `nomenpages:main_page` 这个地址认出来，改掉地址后 `/w` 会退回目录列表。
 
 ## 谁能编辑
 
@@ -50,7 +58,7 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 
 ## 地址
 
-`base_path` 可以改成 `/docs`、`/wiki` 之类。改完直接生效，不用清缓存；如果页脚有指向文档的链接（`config/brand.php` 的 `footer_links`），记得一起改。页面自己的地址是 `base_path + '/' + slug`，slug 只能用小写字母、数字、点号和连字符。
+`base_path` 可以改成 `/docs`、`/wiki` 之类。改完直接生效，不用清缓存；如果页脚有指向文档的链接（`config/brand.php` 的 `footer_links`），记得一起改。页面自己的地址是 `base_path + '/' + slug`，slug 只能用小写字母、数字、点号、下划线、冒号和连字符。
 
 **slug 可以带层级**：`local-docs/install` 就是 `/w/local-docs/install`。访问目录地址（`/w/local-docs`）时，
 先找该目录的 `index` 页；没有就按侧边栏菜单的顺序跳到第一条，再没有就按排序取第一条子页面。
@@ -168,6 +176,8 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 `status` / `sort_order`、`editor_id` / `editor_name`、`note`、`action`（create / update / delete / restore）、
 `review_status`（approved / pending / rejected）、`base_revision_id`、`created_at`。正文按版本快照存，
 对比和回滚都读这张表；`revisions` 配置只裁剪已审 / 已拒的旧版本，待审的一条都不删。
+
+`page_meta` 存插件自己的小状态，目前只有 `main_page_seeded`：首页建过一次的标记，删掉首页后不会再自动补。
 
 ## 后台
 

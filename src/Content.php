@@ -272,7 +272,7 @@ class Content
         if ($title === '') {
             return [$data, t('Title is required')];
         }
-        if (!preg_match('#^[a-z0-9][a-z0-9./-]{0,190}$#', $slug) || str_contains($slug, '..')) {
+        if (!preg_match('#^[a-z0-9][a-z0-9._:/-]{0,190}$#', $slug) || str_contains($slug, '..')) {
             return [$data, t('The address may only use lowercase letters, digits, and hyphens')];
         }
         if (in_array($slug, ['new', 'assets', 'sitemap'], true)) {

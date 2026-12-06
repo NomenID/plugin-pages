@@ -42,7 +42,7 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
 
         <div class="form-group">
             <label for="page-slug"><?= t('Address') ?></label>
-            <input id="page-slug" name="slug" value="<?= htmlspecialchars((string)($page['slug'] ?? '')) ?>" maxlength="191" pattern="[a-z0-9][a-z0-9./-]*">
+            <input id="page-slug" name="slug" value="<?= htmlspecialchars((string)($page['slug'] ?? '')) ?>" maxlength="191" pattern="[a-z0-9][a-z0-9._:/-]*">
             <p class="form-hint"><?= t('Lowercase letters, digits, and hyphens; leave blank to generate one from the title.') ?></p>
         </div>
 

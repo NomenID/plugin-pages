@@ -20,7 +20,7 @@
  */
 $action = $isNew
     ? $base . '/new'
-    : $base . '/' . implode('/', array_map('rawurlencode', explode('/', (string)$page['slug']))) . '/edit';
+    : $base . '/' . (string)$page['slug'] . '/edit';
 $cancel = '/admin/content?tab=all';
 ?>
 <?php if ($error !== ''): ?>

@@ -21,6 +21,14 @@ class Controller
 {
     public static function index(): void
     {
+        Store::ensureMainPage();
+
+        $main = Store::find(Store::MAIN_PAGE_SLUG, Settings::canEdit());
+        if ($main !== null) {
+            self::display($main);
+            return;
+        }
+
         $canEdit = Settings::canEdit();
         $base = Plugin::basePath();
 
@@ -37,13 +45,20 @@ class Controller
 
     public static function show(string $slug): void
     {
-        $path = trim($slug, '/');
+        $path = trim(rawurldecode($slug), '/');
         if ($path === '') {
             self::index();
             return;
         }
 
         $canEdit = Settings::canEdit();
+        $canonical = Store::makeSlug($path);
+        if ($canonical !== '' && $canonical !== $path && Store::find($canonical, $canEdit) !== null) {
+            $query = (string)($_SERVER['QUERY_STRING'] ?? '');
+            Response::redirect(Plugin::basePath() . '/' . $canonical . ($query !== '' ? '?' . $query : ''), 301);
+            return;
+        }
+
         $page = Store::find($path, $canEdit);
 
         if ($page === null) {
@@ -126,28 +141,133 @@ class Controller
         }
 
         $toc = [];
-        $article = Markdown::renderDocument((string)($parsed['text'] ?? $page['body']), $toc);
+        $article = Markdown::renderDocument(
+            self::pagesDirectiveText((string)($parsed['text'] ?? $page['body']), $parsed),
+            $toc
+        );
+        $article = self::replacePagesDirective($article, $canEdit);
 
         if ($isNotFound && $missingPath !== '' && $canEdit) {
             $article .= '<p><a href="' . htmlspecialchars(Plugin::basePath() . '/new?slug=' . rawurlencode(trim($missingPath, '/'))) . '">'
                 . t('Create this page') . '</a></p>';
         }
 
+        $isMain = (string)$page['slug'] === Store::MAIN_PAGE_SLUG;
+        $base = Plugin::basePath();
+
         self::render('page', [
             'page' => $page,
             'pages' => $pages,
             'nav' => $nav,
-            'base' => Plugin::basePath(),
+            'base' => $base,
             'isAdmin' => Settings::isAdmin(),
             'canEdit' => $canEdit,
             'canDelete' => $canDelete,
             'article' => $article,
             'toc' => $toc,
             'panes' => self::hiddenPanes(),
-            'crumbs' => Nav::crumbs($page, Plugin::basePath()),
-            'pager' => $isNotFound ? ['prev' => null, 'next' => null] : Nav::pager($nav, (string)$page['slug'], $pages),
+            'crumbs' => $isMain ? [['label' => t('Docs'), 'href' => $base]] : Nav::crumbs($page, $base),
+            'pager' => $isNotFound || $isMain
+                ? ['prev' => null, 'next' => null]
+                : Nav::pager($nav, (string)$page['slug'], $pages),
             'notice' => Session::getFlash('pages_success'),
         ], (string)$page['title']);
+    }
+
+    private const PAGES_TOKEN = 'NOMENPAGESLISTTOKEN';
+
+    /** @param array{text?: string, directives?: array} $parsed */
+    private static function pagesDirectiveText(string $text, array $parsed): string
+    {
+        $hasDirective = false;
+        foreach ((array)($parsed['directives'] ?? []) as $directive) {
+            if (is_array($directive) && (string)($directive['name'] ?? '') === 'pages') {
+                $hasDirective = true;
+                break;
+            }
+        }
+
+        if (!$hasDirective) {
+            return $text;
+        }
+
+        $rows = explode("\n", $text);
+        $inFence = false;
+        $inOffnomen = false;
+
+        foreach ($rows as $index => $line) {
+            $trimmed = trim($line);
+
+            if ($inFence) {
+                if (preg_match('/^(```|~~~)/', $trimmed)) {
+                    $inFence = false;
+                }
+                continue;
+            }
+            if (!$inOffnomen && preg_match('/^(```|~~~)/', $trimmed)) {
+                $inFence = true;
+                continue;
+            }
+            if (!$inOffnomen && str_contains($line, '<offnomen')) {
+                $inOffnomen = true;
+            }
+            if ($inOffnomen) {
+                if (str_contains($line, '</offnomen>')) {
+                    $inOffnomen = false;
+                }
+                continue;
+            }
+            // 四格缩进是代码块，NomenCode 不当指令
+            if (preg_match('/^( {4}|\t)/', $line)) {
+                continue;
+            }
+            if (preg_match('/^@pages(?:\s*\||\s*$)/i', $trimmed)) {
+                $rows[$index] = self::PAGES_TOKEN;
+            }
+        }
+
+        return implode("\n", $rows);
+    }
+
+    private static function replacePagesDirective(string $html, bool $canEdit): string
+    {
+        if (!str_contains($html, self::PAGES_TOKEN)) {
+            return $html;
+        }
+
+        return str_replace(
+            ['<p>' . self::PAGES_TOKEN . '</p>', self::PAGES_TOKEN],
+            self::pagesList($canEdit),
+            $html
+        );
+    }
+
+    private static function pagesList(bool $canEdit): string
+    {
+        $groups = Store::indexGroups($canEdit);
+        if ($groups === []) {
+            return '<p class="docs-empty">' . t('No pages yet.') . '</p>';
+        }
+
+        $base = Plugin::basePath();
+        $html = '<ul class="docs-list">';
+        foreach ($groups as $item) {
+            $html .= '<li>'
+                . '<a class="docs-list__title" href="' . htmlspecialchars($base . '/' . $item['href']) . '">'
+                . htmlspecialchars((string)$item['title']) . '</a>';
+            if ($item['type'] === 'dir') {
+                $html .= ' <span class="docs-list__count">(' . (int)$item['count'] . ')</span>';
+            }
+            if ((int)$item['status'] === 0) {
+                $html .= ' <span class="docs-badge">' . t('Draft') . '</span>';
+            }
+            if ((string)$item['summary'] !== '') {
+                $html .= '<span class="docs-list__summary">' . htmlspecialchars((string)$item['summary']) . '</span>';
+            }
+            $html .= '</li>';
+        }
+
+        return $html . '</ul>';
     }
 
     private static function renderMissing(string $path, bool $docsPath): void
@@ -327,6 +447,7 @@ class Controller
     public static function edit(string $slug): void
     {
         self::requireEditor();
+        $slug = rawurldecode($slug);
 
         $page = Store::find($slug, true);
         if ($page === null) {
@@ -341,6 +462,7 @@ class Controller
     {
         self::requireCsrf();
         self::requireEditor();
+        $slug = rawurldecode($slug);
 
         $page = Store::find($slug, true);
         if ($page === null) {
@@ -374,6 +496,7 @@ class Controller
     {
         self::requireCsrf();
         self::requireDeleter();
+        $slug = rawurldecode($slug);
 
         $page = Store::find($slug, true);
         if ($page === null) {
@@ -426,6 +549,7 @@ class Controller
 
     public static function history(string $slug): void
     {
+        $slug = rawurldecode($slug);
         $page = Store::find($slug, true);
         if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
             Response::error(404);
@@ -454,6 +578,7 @@ class Controller
 
     public static function revision(string $slug, string $rev): void
     {
+        $slug = rawurldecode($slug);
         $page = Store::find($slug, true);
         if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
             Response::error(404);
@@ -492,6 +617,7 @@ class Controller
     {
         self::requireCsrf();
         self::requireEditor();
+        $slug = rawurldecode($slug);
 
         $page = Store::find($slug, true);
         $revision = Store::revision((int)$rev);

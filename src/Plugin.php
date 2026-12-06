@@ -23,6 +23,8 @@ class Plugin
 
         NomenCode::register('redirect');
         NomenCode::register('nav');
+        // @pages 由 Controller 换成目录列表，行本身留着，渲染后再替换
+        NomenCode::register('pages', ['strip' => false]);
 
         // Pages 页面可以当模板用：{{Name}} 找 templates/name 的已发布页面
         Hooks::add('nomencode.template', [Store::class, 'templateSource'], 10, 'pages');
