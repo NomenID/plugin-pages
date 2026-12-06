@@ -15,9 +15,6 @@ $hasNav = $nav !== [];
 <div class="docs-layout<?= $hasNav ? '' : ' docs-layout--solo' ?>" data-docs-base="<?= htmlspecialchars($base) ?>">
     <?php if ($hasNav): ?>
         <aside class="docs-nav" id="docs-nav" aria-label="<?= htmlspecialchars(t('Docs')) ?>">
-            <div class="docs-nav__head">
-                <a class="docs-nav__home" href="<?= htmlspecialchars($base) ?>"><?= t('All docs') ?></a>
-            </div>
             <?= Menu::render($nav, '', $base) ?>
         </aside>
     <?php endif; ?>

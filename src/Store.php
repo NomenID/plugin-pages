@@ -14,6 +14,7 @@ use Nomen\Src\ActivityLog;
 use Nomen\Src\Cache;
 use Nomen\Src\Cli\Sql;
 use Nomen\Src\Database;
+use Nomen\Src\NomenCode;
 use Nomen\Src\Time;
 use PDO;
 use PDOException;
@@ -572,7 +573,7 @@ class Store
 
         foreach (self::all($includeDrafts) as $page) {
             $slug = (string)$page['slug'];
-            if ($slug === self::NOT_FOUND_SLUG) {
+            if ($slug === self::NOT_FOUND_SLUG || self::isInternal($slug)) {
                 continue;
             }
 
@@ -677,22 +678,43 @@ class Store
         $key = 'pages:v' . Cache::generation('pages') . ':nav';
 
         return Cache::remember($key, 600, static function (): array {
+            $page = self::find('_nav');
+            if ($page !== null) {
+                $items = self::navFromText((string)$page['body']);
+                if ($items !== []) {
+                    return $items;
+                }
+            }
+
+            $out = self::savedNav();
+
+            return $out !== [] ? $out : self::autoNav();
+        });
+    }
+
+    /** 后台保存的条目，不含自动生成，也不看 _nav 页面。 */
+    public static function manualNav(): array
+    {
+        return self::savedNav();
+    }
+
+    /** @return array<int, array{label: string, href: string}> */
+    private static function savedNav(): array
+    {
+        $key = 'pages:v' . Cache::generation('pages') . ':nav-manual';
+
+        return Cache::remember($key, 600, static function (): array {
             try {
                 $stmt = self::db()->query('SELECT items FROM page_nav WHERE id = 1 LIMIT 1');
                 $raw = $stmt->fetchColumn();
             } catch (PDOException $e) {
                 error_log('[pages] 读取导航失败：' . $e->getMessage());
-
-                return [];
+                $raw = null;
             }
 
             $items = is_string($raw) ? json_decode($raw, true) : [];
-            if (!is_array($items)) {
-                return [];
-            }
-
             $out = [];
-            foreach ($items as $item) {
+            foreach ((array)$items as $item) {
                 if (!is_array($item)) {
                     continue;
                 }
@@ -708,6 +730,148 @@ class Store
 
             return $out;
         });
+    }
+
+    /** 模板页只认 templates/ 下的已发布页面。 */
+    public static function templateSource(mixed $value, string $name, array $context = []): ?string
+    {
+        $name = preg_replace('/^template\s*:\s*/i', '', trim($name)) ?? $name;
+        $name = strtolower(trim($name, "/ \t"));
+
+        if ($name === '' || str_contains($name, '..') || !preg_match('#^[a-z0-9][a-z0-9_./-]*$#', $name)) {
+            return null;
+        }
+
+        $page = self::find('templates/' . $name);
+
+        return $page === null ? null : (string)$page['body'];
+    }
+
+    /** 站内保留页：下划线开头的配置页和 templates/ 模板，不进索引、导航和 sitemap。 */
+    public static function isInternal(string $slug): bool
+    {
+        $slug = strtolower(trim($slug, '/'));
+
+        return $slug !== '' && ($slug[0] === '_'
+            || str_starts_with($slug, 'templates/')
+            || str_starts_with($slug, 'template:'));
+    }
+
+    /**
+     * 站长在 _nav 页面里用 @nav 指令排导航：
+     * @nav|label=入门|href=/w/install
+     * @nav|label=Windows|href=/w/install/windows|level=2
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function navFromText(string $text): array
+    {
+        $parsed = NomenCode::parse($text, ['nav' => true]);
+        $flat = [];
+
+        foreach ((array)($parsed['directives'] ?? []) as $directive) {
+            if (!is_array($directive) || ($directive['name'] ?? '') !== 'nav') {
+                continue;
+            }
+
+            $args = (array)($directive['args'] ?? []);
+            $label = trim((string)($args['label'] ?? ($directive['positional'][0] ?? '')));
+            $href = trim((string)($args['href'] ?? ($directive['positional'][1] ?? '')));
+            if ($label === '' || $href === '') {
+                continue;
+            }
+
+            $flat[] = [
+                'level' => max(1, min(4, (int)($args['level'] ?? 1))),
+                'label' => mb_substr($label, 0, 120),
+                'href'  => mb_substr($href, 0, 500),
+            ];
+        }
+
+        if ($flat === []) {
+            return [];
+        }
+
+        $index = 0;
+
+        return self::navTree($flat, $index, 1);
+    }
+
+    /**
+     * @param array<int, array{level:int,label:string,href:string}> $flat
+     * @return array<int, array<string, mixed>>
+     */
+    private static function navTree(array $flat, int &$index, int $level): array
+    {
+        $items = [];
+        $count = count($flat);
+
+        while ($index < $count) {
+            $row = $flat[$index];
+            if ($row['level'] < $level) {
+                break;
+            }
+            if ($row['level'] > $level) {
+                $index++;
+                continue;
+            }
+
+            $index++;
+            $items[] = [
+                'label'    => $row['label'],
+                'href'     => $row['href'],
+                'children' => self::navTree($flat, $index, $level + 1),
+            ];
+        }
+
+        return $items;
+    }
+
+    /** 没有手写导航时按页面树生成；目录标题取 <目录>/index 页的标题。 */
+    private static function autoNav(): array
+    {
+        $nodes = [];
+
+        foreach (self::all() as $page) {
+            $slug = trim((string)$page['slug'], '/');
+            if ($slug === '' || $slug === self::NOT_FOUND_SLUG || self::isInternal($slug)) {
+                continue;
+            }
+
+            $segments = explode('/', $slug);
+            $last = count($segments) - 1;
+            $path = '';
+            $ref = &$nodes;
+
+            foreach ($segments as $index => $segment) {
+                $path = $path === '' ? $segment : $path . '/' . $segment;
+                if (!isset($ref[$path])) {
+                    $ref[$path] = [
+                        'label'    => self::humanize($segment),
+                        'href'     => $path,
+                        'children' => [],
+                    ];
+                }
+
+                if ($index === $last) {
+                    $ref[$path]['label'] = (string)$page['title'];
+                    $ref[$path]['href'] = $path;
+                } else {
+                    $ref = &$ref[$path]['children'];
+                }
+            }
+            unset($ref);
+        }
+
+        foreach ($nodes as $path => &$node) {
+            $indexSlug = $path . '/index';
+            if (isset($node['children'][$indexSlug])) {
+                $node['label'] = (string)$node['children'][$indexSlug]['label'];
+            }
+        }
+        unset($node);
+
+        return array_values($nodes);
     }
 
     /** @param array<int, array{label: string, href: string}> $items */

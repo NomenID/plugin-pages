@@ -22,6 +22,11 @@ class Plugin
         $base = self::basePath();
 
         NomenCode::register('redirect');
+        NomenCode::register('nav');
+
+        // Pages 页面可以当模板用：{{Name}} 找 templates/name 的已发布页面
+        Hooks::add('nomencode.template', [Store::class, 'templateSource'], 10, 'pages');
+        Hooks::add('nomencode.template.signature', static fn (): string => Cache::generation('pages'), 10, 'pages');
 
         Plugins::route('GET', $base, [Controller::class, 'index']);
         Plugins::route('GET', $base . '/new', [Controller::class, 'create']);

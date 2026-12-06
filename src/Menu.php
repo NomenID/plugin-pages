@@ -10,8 +10,8 @@
 namespace Nomen\Plugin\Pages;
 
 /**
- * 全站共享的文档导航。条目由后台排好顺序；目标可以是页面 slug、
- * 站内绝对路径或完整网址，渲染时按这几种形态分别处理。
+ * 全站共享的文档导航。目标可以是页面 slug、站内绝对路径或完整网址；
+ * 有子条目的节点折成 details，当前页所在的分类默认展开。
  */
 final class Menu
 {
@@ -43,13 +43,44 @@ final class Menu
             $slug = $isUrl || str_starts_with($href, '/') ? '' : ltrim($href, '/');
             $isCurrent = ($slug !== '' && $slug === trim($current, '/')) || $href === $currentPath;
             $class = $isCurrent ? ' class="is-current" aria-current="page"' : '';
+            $children = (array)($item['children'] ?? []);
+            $link = '<a href="' . htmlspecialchars($url) . '">'
+                . htmlspecialchars((string)$item['label']) . '</a>';
 
-            $html .= '<li' . $class . '><a href="' . htmlspecialchars($url) . '">'
-                . htmlspecialchars((string)$item['label']) . '</a>'
-                . self::render($item['children'] ?? [], $current, $base)
-                . '</li>';
+            $html .= '<li' . $class . '>';
+            if ($children !== []) {
+                $open = $isCurrent || self::contains($children, trim($current, '/'), $currentPath) ? ' open' : '';
+                $html .= '<details class="docs-nav__group"' . $open . '><summary>' . $link . '</summary>'
+                    . self::render($children, $current, $base)
+                    . '</details>';
+            } else {
+                $html .= $link;
+            }
+            $html .= '</li>';
         }
 
         return $html . '</ul>';
+    }
+
+    /** 当前页在某个子分支里时，把这一层展开。 */
+    private static function contains(array $items, string $slug, string $currentPath): bool
+    {
+        foreach ($items as $item) {
+            $href = (string)($item['href'] ?? '');
+            if ($href === '') {
+                continue;
+            }
+
+            $isExternal = preg_match('#^(https?:)?//#i', $href) === 1 || str_starts_with($href, '/');
+            $isCurrent = $isExternal ? $href === $currentPath : ltrim($href, '/') === $slug;
+            if ($isCurrent) {
+                return true;
+            }
+            if (self::contains((array)($item['children'] ?? []), $slug, $currentPath)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -115,7 +115,7 @@ class Admin
     /** 全站共用一份文档导航；条目顺序就是页面左侧的顺序 */
     public static function renderNav(): string
     {
-        $items = Store::nav();
+        $items = Store::manualNav();
 
         return self::view('admin-nav', [
             'items'  => $items,

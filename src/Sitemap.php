@@ -38,7 +38,7 @@ final class Sitemap
 
         foreach ($pages as $page) {
             $slug = (string)$page['slug'];
-            if ($slug === Store::NOT_FOUND_SLUG) {
+            if ($slug === Store::NOT_FOUND_SLUG || Store::isInternal($slug)) {
                 continue;
             }
             $lastmod = substr((string)($page['updated_at'] ?? ''), 0, 10);

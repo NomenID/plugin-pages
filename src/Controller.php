@@ -215,7 +215,7 @@ class Controller
             }
         }
 
-        $before = Store::nav();
+        $before = Store::manualNav();
         Store::saveNav($items);
 
         ActivityLog::record([
@@ -224,7 +224,7 @@ class Controller
             'target_type' => 'pages',
             'target_id'   => 'nav',
             'target_name' => 'docs navigation',
-            'summary'     => '更新文档导航（' . count($before) . ' → ' . count(Store::nav()) . ' 项）',
+            'summary'     => '更新文档导航（' . count($before) . ' → ' . count(Store::manualNav()) . ' 项）',
         ]);
 
         Session::flash('pages_success', t('Navigation saved'));

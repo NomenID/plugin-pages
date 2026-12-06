@@ -6,11 +6,16 @@
  * Project: https://nomenid.org/w/plugin-pages
  */
 
-.special-page--docs {
-    max-width: 1180px;
+/* 文档页比普通页面宽：三栏挤在 900px 里会只剩正文一窄条 */
+.container.special-page--docs {
+    max-width: 1320px;
+    padding: 28px 28px 56px;
 }
 
-.docs-index,
+.docs-index {
+    max-width: none;
+}
+
 .docs-edit {
     max-width: 860px;
 }
@@ -100,16 +105,16 @@
 
 .docs-layout {
     display: grid;
-    grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
     grid-template-areas: "nav article";
-    gap: 44px;
+    gap: 32px;
     align-items: start;
 }
 
 .docs-layout--toc {
-    grid-template-columns: 210px minmax(0, 1fr) 200px;
+    grid-template-columns: 220px minmax(0, 1fr) 200px;
     grid-template-areas: "nav article toc";
-    gap: 36px;
+    gap: 28px;
 }
 
 .docs-layout--solo {
@@ -185,24 +190,56 @@
     scrollbar-width: thin;
 }
 
-.docs-nav__head {
+.docs-nav__foot {
+    display: none;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+}
+
+.docs-js .docs-nav__foot {
+    display: block;
+}
+
+.docs-nav__foot .docs-pane-btn {
+    gap: 4px;
+}
+
+/* 有子条目的分类折成 details，当前页所在的分支默认展开 */
+.docs-nav__group > summary {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
-    padding: 0 4px;
+    list-style: none;
+    cursor: pointer;
 }
 
-.docs-nav__home {
-    color: var(--color-text-muted);
-    text-decoration: none;
-    font-size: 0.78rem;
-    letter-spacing: 0.02em;
+.docs-nav__group > summary::-webkit-details-marker {
+    display: none;
 }
 
-.docs-nav__home:hover {
-    color: var(--color-primary);
+.docs-nav__group > summary::marker {
+    content: "";
+}
+
+.docs-nav__group > summary::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    margin: 0 10px 0 2px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+    opacity: 0.55;
+}
+
+.docs-nav__group[open] > summary::after {
+    transform: rotate(45deg);
+}
+
+.docs-nav__group > summary a {
+    flex: 1 1 auto;
 }
 
 .docs-nav__list,
@@ -379,13 +416,13 @@
     .docs-layout--nav-hidden.docs-layout--toc:not(.docs-layout--toc-hidden) {
         grid-template-columns: minmax(0, 1fr) 200px;
         grid-template-areas: "article toc";
-        gap: 36px;
+        gap: 28px;
     }
 
     .docs-layout--toc-hidden.docs-layout--toc:not(.docs-layout--nav-hidden):not(.docs-layout--solo) {
-        grid-template-columns: 210px minmax(0, 1fr);
+        grid-template-columns: 220px minmax(0, 1fr);
         grid-template-areas: "nav article";
-        gap: 44px;
+        gap: 32px;
     }
 
     .docs-layout--nav-hidden .docs-nav,
@@ -402,8 +439,8 @@
 /* ---------- 正文 ---------- */
 
 .docs-body {
-    max-width: 76ch;
-    line-height: 1.85;
+    max-width: none;
+    line-height: 1.8;
     overflow-wrap: anywhere;
 }
 
@@ -761,9 +798,9 @@
     }
 
     .docs-layout--toc {
-        grid-template-columns: 210px minmax(0, 1fr);
+        grid-template-columns: 220px minmax(0, 1fr);
         grid-template-areas: "nav article";
-        gap: 44px;
+        gap: 32px;
     }
 
     .docs-layout--solo.docs-layout--toc {
@@ -777,6 +814,10 @@
 }
 
 @media (max-width: 860px) {
+    .container.special-page--docs {
+        padding: 20px 16px 40px;
+    }
+
     .docs-layout,
     .docs-layout--toc {
         grid-template-columns: 1fr;
@@ -796,10 +837,6 @@
         border: 1px solid var(--color-border);
         border-radius: var(--color-radius);
         background: var(--color-bg-secondary);
-    }
-
-    .docs-nav__head {
-        margin-bottom: 6px;
     }
 
     .docs-nav__list a {
