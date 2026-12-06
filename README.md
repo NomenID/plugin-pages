@@ -38,7 +38,9 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
     "history": "public",
     "html": true,
     "moderation": false,
-    "revisions": 100
+    "revisions": 100,
+    "sitemap": true,
+    "sitemap_interval": 3600
 }
 ```
 
@@ -50,6 +52,8 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 | `html` | `true` / `false` | 页面正文是否允许 HTML；默认打开，关掉后全部按文本转义 |
 | `moderation` | `true` / `false` | 非管理员的改动先进入待审队列，管理员批准后才发布 |
 | `revisions` | 数字 | 每页保留多少个历史版本，`0` 表示不限制 |
+| `sitemap` | `true` / `false` | 是否提供文档 sitemap；默认打开，关掉后 `/w/sitemap` 返回 404 |
+| `sitemap_interval` | 60–86400 | sitemap 重新生成的间隔（秒），默认 3600 |
 
 编辑入口在文档页右上角，新建入口在 `/w` 列表页和后台概览。草稿只有有编辑权限的人看得到。
 
@@ -84,9 +88,12 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 - 草稿不会出现；首页和文档目录首页也会列进去。
 - 目录的 `index` 页按目录地址输出（`/w/local-docs`），只有目录本身也存在同名页面时才保留
   `/w/local-docs/index`。
-- 页面条目带 `lastmod`，响应带 `ETag` 和 `Cache-Control: public, max-age=3600`。
-- 站点配了定时任务的话，`pages.sitemap` 每 10 分钟预生成一份放进缓存；没配 cron 就在请求时
-  现算，顺手缓存 5 分钟。
+- 页面条目带 `lastmod`，响应带 `ETag` 和 `Cache-Control: public, max-age=...`（最长 3600 秒）。
+- 页面新建、修改、删除后缓存键会跟着换，下一次请求就会重新生成，不会继续拿旧 sitemap。
+- 缓存和定时预生成默认每 1 小时一次；`sitemap_interval` 可以改成 60–86400 秒，
+  `sitemap: false` 直接关掉（`/w/sitemap` 返回 404）。
+- 站点配了 cron 心跳的话，`pages.sitemap` 按 `sitemap_interval` 预生成；没配 cron 就在请求时
+  现算并缓存同样时长。
 - 站点根部的 `/sitemap.xml` 由 Nomen 核心提供，会指向这份文档 sitemap；`/robots.txt` 也已经
   指向 `/sitemap.xml`。
 

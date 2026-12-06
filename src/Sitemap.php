@@ -10,6 +10,7 @@
 namespace Nomen\Plugin\Pages;
 
 use Nomen\Src\Brand;
+use Nomen\Src\Cache;
 
 /**
  * 文档站点的 sitemap：按库里的已发布页面现场生成，不需要手工维护。
@@ -19,6 +20,15 @@ use Nomen\Src\Brand;
  */
 final class Sitemap
 {
+    /**
+     * 跟页面缓存代次绑定：导入、编辑、删除页面后自动换一份，
+     * 不会继续拿旧 sitemap。
+     */
+    public static function cacheKey(): string
+    {
+        return 'pages:v' . Cache::generation('pages') . ':sitemap';
+    }
+
     /**
      * @return array<int, array{loc: string, lastmod: string}>
      */

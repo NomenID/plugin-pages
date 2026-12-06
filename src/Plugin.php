@@ -69,15 +69,19 @@ class Plugin
         Hooks::add('bot.scopes', [Bot::class, 'scopes'], 10, 'pages');
         Bot::registerActions();
 
-        // sitemap 定时预生成：站长配了 cron 就按 10 分钟刷新，没配就在请求里现算
+        // sitemap 定时预生成：频率由 sitemap_interval 决定；关掉 sitemap 就不注册任务
         Hooks::add('schedule.tasks', static function (array $tasks): array {
+            if (!Settings::sitemap()) {
+                return $tasks;
+            }
+
             $tasks[] = [
                 'id'    => 'pages.sitemap',
                 'label' => 'Sitemap',
                 'owner' => 'pages',
-                'every' => 600,
+                'every' => Settings::sitemapInterval(),
                 'run'   => static function (): void {
-                    Cache::put('pages:sitemap', Sitemap::xml(), 900);
+                    Cache::put(Sitemap::cacheKey(), Sitemap::xml(), Settings::sitemapInterval());
                 },
             ];
 

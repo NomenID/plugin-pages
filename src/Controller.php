@@ -806,16 +806,23 @@ class Controller
 
     public static function sitemap(): void
     {
-        // 定时任务每 10 分钟预生成一份；没配 cron 的站就在请求里现算，顺手短缓存
-        $xml = Cache::get('pages:sitemap');
+        if (!Settings::sitemap()) {
+            http_response_code(404);
+            header('Cache-Control: no-store');
+            return;
+        }
+
+        // 定时任务按 sitemap_interval 预生成；页面一变缓存键就换，不会继续用旧条目
+        $key = Sitemap::cacheKey();
+        $xml = Cache::get($key);
         if (!is_string($xml) || $xml === '') {
             $xml = Sitemap::xml();
-            Cache::put('pages:sitemap', $xml, 300);
+            Cache::put($key, $xml, Settings::sitemapInterval());
         }
         $etag = '"' . md5($xml) . '"';
 
         header('Content-Type: application/xml; charset=utf-8');
-        header('Cache-Control: public, max-age=3600');
+        header('Cache-Control: public, max-age=' . min(3600, Settings::sitemapInterval()));
         header('ETag: ' . $etag);
 
         $ifNoneMatch = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));

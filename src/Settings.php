@@ -27,6 +27,8 @@ class Settings
         'html' => true,
         'moderation' => false,
         'revisions' => 100,
+        'sitemap' => true,
+        'sitemap_interval' => 3600,
     ];
 
     private static ?array $config = null;
@@ -47,6 +49,8 @@ class Settings
             $config['html'] = (bool)($config['html'] ?? true);
             $config['moderation'] = (bool)($config['moderation'] ?? false);
             $config['revisions'] = max(0, min(1000, (int)($config['revisions'] ?? 100)));
+            $config['sitemap'] = (bool)($config['sitemap'] ?? true);
+            $config['sitemap_interval'] = max(60, min(86400, (int)($config['sitemap_interval'] ?? 3600)));
             self::$config = $config;
         }
 
@@ -111,6 +115,18 @@ class Settings
     public static function html(): bool
     {
         return (bool)self::get()['html'];
+    }
+
+    /** 是否提供 sitemap；关掉后 /w/sitemap 返回 404 */
+    public static function sitemap(): bool
+    {
+        return (bool)self::get()['sitemap'];
+    }
+
+    /** sitemap 重新生成的间隔（秒），60–86400 */
+    public static function sitemapInterval(): int
+    {
+        return (int)self::get()['sitemap_interval'];
     }
 
     /** 这次保存要不要进待审队列 */
