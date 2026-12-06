@@ -18,9 +18,9 @@ use Nomen\Src\Cache;
 class Markdown
 {
     // 渲染规则改了就把版本 +1，别让旧 HTML 继续命中
-    private const CACHE_VERSION = '1';
+    private const CACHE_VERSION = '2';
 
-    private const DOC_CACHE_VERSION = '1';
+    private const DOC_CACHE_VERSION = '2';
 
     private const CACHE_TTL = 7 * 24 * 3600;
 
@@ -463,11 +463,31 @@ class Markdown
             $text
         ) ?? $text;
 
+        // <https://example.com> 标准自动链接
+        $text = preg_replace_callback(
+            '/&lt;((?:https?|mailto):[^\s<>]+?)&gt;/',
+            static function (array $m) use ($stash): string {
+                $href = self::url($m[1]);
+
+                return $href === null
+                    ? $m[0]
+                    : $stash('<a href="' . $href . '" rel="noopener">' . $m[1] . '</a>');
+            },
+            $text
+        ) ?? $text;
+
         $text = preg_replace_callback(
             '~(?<![\w"/])(https?://[A-Za-z0-9\-._\~:/?#\[\]@!$&\'()*+,;=%]+)~',
             static function (array $m) use ($stash): string {
-                $url = rtrim($m[1], '.,!?)。，；：！？');
-                $tail = substr($m[1], strlen($url));
+                $tail = '';
+                $raw = $m[1];
+                // 收尾的 HTML 实体（&gt; 等）不属于地址
+                if (preg_match('/^(.*?)((?:&(?:[a-z]+|#\d+|#x[0-9a-f]+);)+)$/i', $raw, $parts)) {
+                    $raw = $parts[1];
+                    $tail = $parts[2];
+                }
+                $url = rtrim($raw, '.,!?)。，；：！？');
+                $tail = substr($raw, strlen($url)) . $tail;
                 $href = self::url($url);
 
                 return $href === null
