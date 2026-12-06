@@ -10,17 +10,18 @@
 namespace Nomen\Plugin\Pages;
 
 use Nomen\Src\Cache;
+use Nomen\Src\NomenCode\Html;
 
 /**
  * 够用就行的 Markdown：标题、段落、列表、引用、代码块、表格、链接、图片、强调。
- * HTML 一律转义，链接只放行 http(s)、mailto、站内相对地址。
+ * 原始 HTML 走 NomenCode\Html 的白名单，链接只放行 http(s)、mailto、站内相对地址。
  */
 class Markdown
 {
     // 渲染规则改了就把版本 +1，别让旧 HTML 继续命中
-    private const CACHE_VERSION = '2';
+    private const CACHE_VERSION = '5';
 
-    private const DOC_CACHE_VERSION = '2';
+    private const DOC_CACHE_VERSION = '5';
 
     private const CACHE_TTL = 7 * 24 * 3600;
 
@@ -36,7 +37,7 @@ class Markdown
     public static function render(string $text, ?array &$toc = null): string
     {
         $text = str_replace(["\r\n", "\r", "\x00"], ["\n", "\n", ''], $text);
-        $key = 'pages:md:v' . self::CACHE_VERSION . ':' . sha1($text);
+        $key = 'pages:md:v' . self::CACHE_VERSION . ':' . (Settings::html() ? 'html' : 'text') . ':' . sha1($text);
 
         $cached = Cache::remember($key, self::CACHE_TTL, static function () use ($text): array {
             $built = [];
@@ -65,7 +66,8 @@ class Markdown
     public static function renderDocument(string $text, ?array &$toc = null): string
     {
         $text = str_replace(["\r\n", "\r", "\x00"], ["\n", "\n", ''], $text);
-        $key = 'pages:doc:v' . self::DOC_CACHE_VERSION . ':' . \Nomen\Src\I18n::locale() . ':' . sha1($text);
+        $key = 'pages:doc:v' . self::DOC_CACHE_VERSION . ':' . (Settings::html() ? 'html' : 'text') . ':'
+            . \Nomen\Src\I18n::locale() . ':' . sha1($text);
 
         $cached = Cache::remember($key, self::CACHE_TTL, static function () use ($text): array {
             $built = [];
@@ -146,6 +148,11 @@ class Markdown
                 continue;
             }
 
+            if (Settings::html() && ($block = Html::block($line)) !== null) {
+                $out[] = self::htmlBlock($lines, $i, $block);
+                continue;
+            }
+
             if (preg_match('/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/', $line)) {
                 $out[] = '<hr>';
                 $i++;
@@ -222,6 +229,7 @@ class Markdown
     /** 标题的纯文本：去掉链接、图片、行内代码和强调符号，给锚点和目录当文字 */
     private static function plain(string $text): string
     {
+        $text = strip_tags($text);
         $text = preg_replace('/!\[([^\]]*)\]\([^)]*\)/u', '$1', $text) ?? $text;
         $text = preg_replace('/\[([^\]]+)\]\([^)]*\)/u', '$1', $text) ?? $text;
         $text = preg_replace('/`([^`]*)`/u', '$1', $text) ?? $text;
@@ -265,6 +273,7 @@ class Markdown
             || preg_match('/^\s{0,3}>\s?/', $line)
             || self::isListLine($line)
             || self::isTableStart($lines, $i)
+            || (Settings::html() && Html::block($line) !== null)
         );
     }
 
@@ -320,6 +329,46 @@ class Markdown
         }
 
         return $html . '</tbody></table></div>';
+    }
+
+    /**
+     * @param array<int, string> $lines
+     * @param array{tag: string, end: string} $block
+     */
+    private static function htmlBlock(array $lines, int &$i, array $block): string
+    {
+        $raw = [];
+        $n = count($lines);
+
+        if ($block['end'] === 'line') {
+            $raw[] = $lines[$i];
+            $i++;
+        } elseif ($block['end'] === 'pre') {
+            while ($i < $n) {
+                $raw[] = $lines[$i];
+                $done = preg_match('/<\/pre\s*>/i', $lines[$i]) === 1;
+                $i++;
+                if ($done) {
+                    break;
+                }
+            }
+        } elseif ($block['end'] === 'comment') {
+            while ($i < $n) {
+                $raw[] = $lines[$i];
+                $done = str_contains($lines[$i], '-->');
+                $i++;
+                if ($done) {
+                    break;
+                }
+            }
+        } else {
+            while ($i < $n && trim($lines[$i]) !== '') {
+                $raw[] = $lines[$i];
+                $i++;
+            }
+        }
+
+        return Html::sanitize(implode("\n", $raw));
     }
 
     /** @return string[] */
@@ -419,8 +468,6 @@ class Markdown
 
     private static function inline(string $text): string
     {
-        $text = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
         $tokens = [];
         $stash = static function (string $html) use (&$tokens): string {
             $key = "\x01" . count($tokens) . "\x01";
@@ -429,11 +476,21 @@ class Markdown
             return $key;
         };
 
+        // 行内代码优先，代码里的 <tag> 不当作 HTML
         $text = preg_replace_callback(
             '/`([^`\n]+)`/',
-            static fn(array $m): string => $stash('<code>' . $m[1] . '</code>'),
+            static fn(array $m): string => $stash(
+                '<code>' . htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</code>'
+            ),
             $text
         ) ?? $text;
+
+        $stack = [];
+        if (Settings::html()) {
+            $text = self::protectHtml($text, $stash, $stack);
+        }
+
+        $text = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $text = preg_replace_callback(
             '/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;(.*?)&quot;)?\)/',
@@ -504,15 +561,71 @@ class Markdown
         $text = preg_replace('/ {2,}\n[ \t]*/', '<br>', $text) ?? $text;
         $text = str_replace("\n", ' ', $text);
 
-        return strtr($text, $tokens);
+        foreach (array_reverse($stack) as $tag) {
+            $text .= '</' . $tag . '>';
+        }
+
+        return self::restoreTokens($text, $tokens);
+    }
+
+    /** @param array<string, string> $tokens */
+    private static function restoreTokens(string $text, array $tokens): string
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $next = strtr($text, $tokens);
+            if ($next === $text) {
+                break;
+            }
+            $text = $next;
+        }
+
+        return $text;
+    }
+
+    /** @param array<int, string> $stack 当前还没闭合的行内标签 */
+    private static function protectHtml(string $text, callable $stash, array &$stack): string
+    {
+        $pattern = '/<!-->|<!--->|<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>'
+            . '|<![A-Za-z][^>]*>|<\/[A-Za-z][A-Za-z0-9-]*\s*>'
+            . '|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*'
+            . '(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))?)*\s*\/?>/s';
+
+        return (string)preg_replace_callback(
+            $pattern,
+            static function (array $m) use ($stash, &$stack): string {
+                $raw = $m[0];
+
+                // 注释、声明、处理指令和 CDATA 直接丢掉
+                if ($raw[1] === '!' || $raw[1] === '?') {
+                    return '';
+                }
+
+                $info = Html::tag($raw);
+                if ($info === null) {
+                    return $stash(htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+                }
+
+                if ($info['kind'] === 'close') {
+                    if (end($stack) !== $info['name']) {
+                        return $stash(htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+                    }
+                    array_pop($stack);
+                } elseif ($info['kind'] === 'open') {
+                    $stack[] = $info['name'];
+                }
+
+                return $stash($info['html']);
+            },
+            $text
+        );
     }
 
     private static function url(string $url): ?string
     {
         $url = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $url = trim($url);
+        $url = trim((string)preg_replace('/[\x00-\x1F\x7F]/', '', $url));
 
-        if ($url === '') {
+        if ($url === '' || preg_match('#^[\\\\/]{2}#', $url) === 1) {
             return null;
         }
 
@@ -520,8 +633,6 @@ class Markdown
             if (!preg_match('/^(https?|mailto):/i', $url)) {
                 return null;
             }
-        } elseif (str_starts_with($url, '//')) {
-            return null;
         }
 
         return htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

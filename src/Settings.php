@@ -24,6 +24,7 @@ class Settings
         'editing' => 'admin',
         'delete' => 'admin',
         'history' => 'public',
+        'html' => true,
         'moderation' => false,
         'revisions' => 100,
     ];
@@ -43,6 +44,7 @@ class Settings
             $config['history'] = in_array($config['history'] ?? '', ['public', 'editors', 'admin'], true)
                 ? (string)$config['history']
                 : 'public';
+            $config['html'] = (bool)($config['html'] ?? true);
             $config['moderation'] = (bool)($config['moderation'] ?? false);
             $config['revisions'] = max(0, min(1000, (int)($config['revisions'] ?? 100)));
             self::$config = $config;
@@ -103,6 +105,12 @@ class Settings
     public static function canDeleteHistory(?int $userId = null): bool
     {
         return self::isAdmin($userId);
+    }
+
+    /** 页面正文里的 HTML 走白名单过滤；false 时全部按文本转义 */
+    public static function html(): bool
+    {
+        return (bool)self::get()['html'];
     }
 
     /** 这次保存要不要进待审队列 */

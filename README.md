@@ -36,6 +36,7 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
     "editing": "users",
     "delete": "admin",
     "history": "public",
+    "html": true,
     "moderation": false,
     "revisions": 100
 }
@@ -46,6 +47,7 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 | `editing` | `admin` / `users` / `public` | 谁可以新建和编辑；`public` 允许匿名 |
 | `delete` | `admin` / `editors` | 谁可以删除页面；`editors` 跟 `editing` 一起放开 |
 | `history` | `public` / `editors` / `admin` | 谁能看页面历史；`admin` 时对外完全关闭，访客拿到 404 |
+| `html` | `true` / `false` | 页面正文是否允许 HTML；默认打开，关掉后全部按文本转义 |
 | `moderation` | `true` / `false` | 非管理员的改动先进入待审队列，管理员批准后才发布 |
 | `revisions` | 数字 | 每页保留多少个历史版本，`0` 表示不限制 |
 
@@ -137,10 +139,15 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 ## 正文格式
 
 默认按 Markdown 渲染：标题、段落、列表、引用、代码块、表格、链接、图片、粗体、斜体和删除线。
-HTML 会被转义，链接只放行 http(s)、mailto 和站内相对地址。
+链接只放行 http(s)、mailto 和站内相对地址。
+
+正文可以直接写 HTML。块级标签（`<div>`、`<table>`、`<details>` 等）单独占一行就开始一个 HTML 块，
+读到空行结束；行内标签（`<b>`、`<span>`、`<a>` 等）照常混在文字里。标签和属性都会过白名单：
+`script`、`style`、表单控件、SVG、事件属性和 `javascript:` 地址会被丢掉。把 `config/plugins/pages.json`
+的 `html` 设为 `false` 可以关掉，关掉后 HTML 全部按文本显示。
 
 在第一行单独写 `@nomencode`，整页改用 NomenCode 渲染。NomenCode 的 `::` 标题、`{}` 行内、
-`::table` 表格和 `::html` 安全 HTML 块都能用，标题锚点和右侧目录照常生成。两种模式不要混用：
+`::table` 表格、`::html` 安全 HTML 块和裸 HTML 标签都能用，标题锚点和右侧目录照常生成。两种模式不要混用：
 写了 `@nomencode` 的页面不会再把 Markdown 当格式解析。
 
 标题带锚点（`## 安装` → `#安装`，重名自动加 `-1`），可以直接链到某一节。正文的 h2 / h3 会生成
@@ -159,7 +166,8 @@ HTML 会被转义，链接只放行 http(s)、mailto 和站内相对地址。
 ```
 
 正文里写 `{{Notice|title=维护通知|body=今晚 23:00 起停机。}}`，展开后就是这一页的正文。
-模板可以嵌套，最多 16 层；找不到的模板保持原样显示。模板页不会进文档列表、侧栏和 sitemap。
+模板正文可以写 HTML，参数展开后会按同一套白名单过滤。模板可以嵌套，最多 16 层；找不到的模板保持原样显示。
+模板页不会进文档列表、侧栏和 sitemap。
 
 ## 多语言
 
