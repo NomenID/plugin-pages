@@ -107,5 +107,14 @@
     "Version restored": "버전이 복원되었습니다",
     "Version {:id}": "버전 {:id}",
     "{:count} unchanged lines": "변경되지 않은 줄 {:count}개",
-    "Pending review": "검토 대기 중"
+    "Pending review": "검토 대기 중",
+    "Clear all history for this page? This cannot be undone.": "Clear all history for this page? This cannot be undone.",
+    "Clear history": "Clear history",
+    "Delete": "Delete",
+    "Delete this version": "Delete this version",
+    "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
+    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
+    "History cleared": "History cleared",
+    "Version deleted": "Version deleted",
+    "View source": "View source"
 }

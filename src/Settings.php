@@ -15,13 +15,15 @@ use Nomen\Src\Session;
 
 /**
  * 站点私有配置：config/plugins/pages.json。
- * editing 决定谁能改，moderation 决定非管理员的改动要不要先审。
+ * editing 决定谁能改，delete 决定谁能删页面，history 决定历史对外可见范围，
+ * moderation 决定非管理员的改动要不要先审。
  */
 class Settings
 {
     private const DEFAULTS = [
         'editing' => 'admin',
         'delete' => 'admin',
+        'history' => 'public',
         'moderation' => false,
         'revisions' => 100,
     ];
@@ -38,6 +40,9 @@ class Settings
             $config['delete'] = in_array($config['delete'] ?? '', ['admin', 'editors'], true)
                 ? (string)$config['delete']
                 : 'admin';
+            $config['history'] = in_array($config['history'] ?? '', ['public', 'editors', 'admin'], true)
+                ? (string)$config['history']
+                : 'public';
             $config['moderation'] = (bool)($config['moderation'] ?? false);
             $config['revisions'] = max(0, min(1000, (int)($config['revisions'] ?? 100)));
             self::$config = $config;
@@ -77,6 +82,27 @@ class Settings
         }
 
         return self::get()['delete'] === 'editors' && self::canEdit($userId);
+    }
+
+    /** 谁能看页面历史；history 设为 admin 时对外完全关闭 */
+    public static function canViewHistory(?int $userId = null): bool
+    {
+        $userId ??= (int)Session::get('user_id');
+        if (self::isAdmin($userId)) {
+            return true;
+        }
+
+        return match ((string)self::get()['history']) {
+            'admin' => false,
+            'editors' => self::canEdit($userId),
+            default => true,
+        };
+    }
+
+    /** 历史删除只给管理员 */
+    public static function canDeleteHistory(?int $userId = null): bool
+    {
+        return self::isAdmin($userId);
     }
 
     /** 这次保存要不要进待审队列 */

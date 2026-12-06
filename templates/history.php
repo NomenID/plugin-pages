@@ -10,8 +10,9 @@
 use Nomen\Src\Csrf;
 use Nomen\Src\Time;
 
-/** @var array $page @var array $revisions @var int $currentId @var bool $isAdmin @var string $base @var bool $canEdit @var string|null $notice */
+/** @var array $page @var array $revisions @var int $currentId @var bool $isAdmin @var string $base @var bool $canEdit @var bool $canDeleteHistory @var string|null $notice */
 $pageUrl = $base . '/' . $page['slug'];
+$clearConfirm = htmlspecialchars(t('Clear all history for this page? This cannot be undone.'), ENT_QUOTES);
 $actionLabels = [
     'create' => t('Created'),
     'update' => t('Edited'),
@@ -43,6 +44,13 @@ $reviewLabels = [
 
     <?php if ($notice !== null && $notice !== ''): ?>
         <div class="docs-notice"><?= htmlspecialchars($notice) ?></div>
+    <?php endif; ?>
+
+    <?php if ($canDeleteHistory && $revisions !== []): ?>
+        <form method="post" action="<?= htmlspecialchars($pageUrl . '/history/clear') ?>" class="docs-history__clear" onsubmit="return confirm('<?= $clearConfirm ?>');">
+            <?= Csrf::field() ?>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= t('Clear history') ?></button>
+        </form>
     <?php endif; ?>
 
     <?php if ($revisions === []): ?>
@@ -90,6 +98,13 @@ $reviewLabels = [
                                 <?= Csrf::field() ?>
                                 <input type="hidden" name="decision" value="reject">
                                 <button class="btn btn-secondary btn-sm" type="submit"><?= t('Reject') ?></button>
+                            </form>
+                        <?php endif; ?>
+                        <?php if ($canDeleteHistory): ?>
+                            <?php $deleteConfirm = htmlspecialchars(t('Delete version {:id}? This cannot be undone.', ['id' => $id]), ENT_QUOTES); ?>
+                            <form method="post" action="<?= htmlspecialchars($pageUrl . '/history/' . $id . '/delete') ?>" onsubmit="return confirm('<?= $deleteConfirm ?>');">
+                                <?= Csrf::field() ?>
+                                <button class="btn btn-secondary btn-sm" type="submit"><?= t('Delete') ?></button>
                             </form>
                         <?php endif; ?>
                     </div>

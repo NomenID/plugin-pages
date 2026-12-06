@@ -107,5 +107,14 @@
     "Version restored": "Версію відновлено",
     "Version {:id}": "Версія {:id}",
     "{:count} unchanged lines": "{:count} незмінених рядків",
-    "Pending review": "Очікує перевірки"
+    "Pending review": "Очікує перевірки",
+    "Clear all history for this page? This cannot be undone.": "Clear all history for this page? This cannot be undone.",
+    "Clear history": "Clear history",
+    "Delete": "Delete",
+    "Delete this version": "Delete this version",
+    "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
+    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
+    "History cleared": "History cleared",
+    "Version deleted": "Version deleted",
+    "View source": "View source"
 }

@@ -108,5 +108,14 @@
     "Version restored": "版本已恢复",
     "Version {:id}": "版本 {:id}",
     "{:count} unchanged lines": "{:count} 行未改动",
+    "Clear all history for this page? This cannot be undone.": "清空这个页面的全部历史？此操作无法撤销。",
+    "Clear history": "清空历史",
+    "Delete": "删除",
+    "Delete this version": "删除这个版本",
+    "Delete version {:id}? This cannot be undone.": "删除版本 {:id}？此操作无法撤销。",
+    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "页面默认按 Markdown 渲染；单独一行写 @nomencode，整页改用 NomenCode 渲染。",
+    "History cleared": "历史已清空",
+    "Version deleted": "版本已删除",
+    "View source": "查看源代码",
     "Pending review": "待审"
 }

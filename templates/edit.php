@@ -53,9 +53,9 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
         </div>
 
         <div class="form-group">
-            <label for="page-body"><?= t('Body') ?>（Markdown）</label>
+            <label for="page-body"><?= t('Body') ?></label>
             <textarea id="page-body" name="body" rows="22" spellcheck="false"><?= htmlspecialchars((string)($page['body'] ?? '')) ?></textarea>
-            <p class="form-hint"><?= t('Supports headings, lists, code blocks, tables, links, and images; HTML is shown as text.') ?></p>
+            <p class="form-hint"><?= t('Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.') ?></p>
         </div>
 
         <div class="form-group">

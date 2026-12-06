@@ -35,6 +35,7 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 {
     "editing": "users",
     "delete": "admin",
+    "history": "public",
     "moderation": false,
     "revisions": 100
 }
@@ -43,7 +44,8 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 | 键 | 值 | 说明 |
 |---|---|---|
 | `editing` | `admin` / `users` / `public` | 谁可以新建和编辑；`public` 允许匿名 |
-| `delete` | `admin` / `editors` | 谁可以删除；`editors` 跟 `editing` 一起放开 |
+| `delete` | `admin` / `editors` | 谁可以删除页面；`editors` 跟 `editing` 一起放开 |
+| `history` | `public` / `editors` / `admin` | 谁能看页面历史；`admin` 时对外完全关闭，访客拿到 404 |
 | `moderation` | `true` / `false` | 非管理员的改动先进入待审队列，管理员批准后才发布 |
 | `revisions` | 数字 | 每页保留多少个历史版本，`0` 表示不限制 |
 
@@ -53,6 +55,8 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 
 - `/special/pages/allpages` 是全站页面索引，按标题排序，可以搜索、按前缀翻页；有编辑权限的人每行直接进编辑或历史。
 - 每个页面右上角的「历史」列出所有版本，可以逐版对比正文行级差异、恢复旧版本。对比页会折叠没改动的行。
+- 管理员在历史页可以删单条版本，也可以清空整页历史；页面正文不受影响。删除会写进活动日志。
+- 地址后面加 `?view=nomenpagesraw` 看未渲染的正文，返回 `text/plain`。草稿只有能编辑的人拿得到。
 - 打开 `moderation` 后，非管理员保存的改动只写进 `page_revisions`，不会改线上页面；后台「内容 → 待审」里批准或拒绝。批准后正文、标题、地址、状态一起生效；拒绝会丢弃该版本，只有待审版本的新页面也不会留下空草稿。
 - 管理员直接保存会立即发布，并作废同一页还在排队的改动。
 
@@ -130,9 +134,14 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 标题取 frontmatter 的 `title`，没写就用正文第一个 H1 并从正文删掉那一行，再没有才用文件名。
 `--update` 只覆盖标题 / 摘要 / 正文；文件里没写 `sort:` 时保留站里排好的顺序。
 
-## Markdown
+## 正文格式
 
-支持标题、段落、列表、引用、代码块、表格、链接、图片、粗体、斜体和删除线。HTML 会被转义，链接只放行 http(s)、mailto 和站内相对地址。
+默认按 Markdown 渲染：标题、段落、列表、引用、代码块、表格、链接、图片、粗体、斜体和删除线。
+HTML 会被转义，链接只放行 http(s)、mailto 和站内相对地址。
+
+在第一行单独写 `@nomencode`，整页改用 NomenCode 渲染。NomenCode 的 `::` 标题、`{}` 行内、
+`::table` 表格和 `::html` 安全 HTML 块都能用，标题锚点和右侧目录照常生成。两种模式不要混用：
+写了 `@nomencode` 的页面不会再把 Markdown 当格式解析。
 
 标题带锚点（`## 安装` → `#安装`，重名自动加 `-1`），可以直接链到某一节。正文的 h2 / h3 会生成
 **本页目录**：宽屏挂在右侧，窄屏收成正文上方一块可折叠的区域；没有 h2 / h3 的页面不显示。
@@ -163,7 +172,7 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 | 字段 | 说明 |
 |---|---|
 | `slug` | 地址，唯一；可以带 `/` 表示层级 |
-| `title` / `summary` / `body` | 标题、列表摘要、Markdown 正文 |
+| `title` / `summary` / `body` | 标题、列表摘要、正文（Markdown，或写了 `@nomencode` 的 NomenCode） |
 | `status` | 1 发布，0 草稿 |
 | `sort_order` | 列表和侧栏排序，小的在前 |
 | `updated_by` | 最后修改的管理员 |

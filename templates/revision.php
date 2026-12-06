@@ -12,7 +12,7 @@ use Nomen\Plugin\Pages\Markdown;
 use Nomen\Src\Csrf;
 use Nomen\Src\Time;
 
-/** @var array $page @var array $revision @var array|null $baseRevision @var array $diff @var array{add:int,del:int} $stat @var bool $isCurrent @var string $base @var bool $canEdit @var string|null $notice */
+/** @var array $page @var array $revision @var array|null $baseRevision @var array $diff @var array{add:int,del:int} $stat @var bool $isCurrent @var string $base @var bool $canEdit @var bool $canDeleteHistory @var string|null $notice */
 $pageUrl = $base . '/' . $page['slug'];
 $id = (int)$revision['id'];
 $old = $baseRevision ?? [];
@@ -111,6 +111,14 @@ $oldValues = [
             <label for="restore-note"><?= t('Edit summary') ?></label>
             <input id="restore-note" name="note" maxlength="255" placeholder="<?= htmlspecialchars(t('Restoring version {:id}', ['id' => $id])) ?>">
             <button class="btn btn-primary" type="submit"><?= t('Restore this version') ?></button>
+        </form>
+    <?php endif; ?>
+
+    <?php if ($canDeleteHistory): ?>
+        <?php $deleteConfirm = htmlspecialchars(t('Delete version {:id}? This cannot be undone.', ['id' => $id]), ENT_QUOTES); ?>
+        <form method="post" action="<?= htmlspecialchars($pageUrl . '/history/' . $id . '/delete') ?>" class="docs-revision__delete" onsubmit="return confirm('<?= $deleteConfirm ?>');">
+            <?= Csrf::field() ?>
+            <button class="btn btn-secondary" type="submit"><?= t('Delete this version') ?></button>
         </form>
     <?php endif; ?>
 </div>

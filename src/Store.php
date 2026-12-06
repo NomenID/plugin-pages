@@ -501,6 +501,33 @@ class Store
         }
     }
 
+    /** 管理员删掉一条版本记录；页面正文不受影响 */
+    public static function deleteRevision(int $id): bool
+    {
+        $stmt = self::db()->prepare('DELETE FROM page_revisions WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        if ($stmt->rowCount() < 1) {
+            return false;
+        }
+
+        self::bump();
+
+        return true;
+    }
+
+    /** 清空一页的全部历史，返回实际删掉的条数 */
+    public static function clearRevisions(int $pageId): int
+    {
+        $stmt = self::db()->prepare('DELETE FROM page_revisions WHERE page_id = :id');
+        $stmt->execute([':id' => $pageId]);
+        $count = $stmt->rowCount();
+        if ($count > 0) {
+            self::bump();
+        }
+
+        return $count;
+    }
+
     public static function userName(int $userId): string
     {
         if ($userId <= 0) {

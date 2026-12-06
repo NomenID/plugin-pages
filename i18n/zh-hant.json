@@ -107,5 +107,14 @@
     "Version restored": "版本已還原",
     "Version {:id}": "版本 {:id}",
     "{:count} unchanged lines": "{:count} 行未變更",
-    "Pending review": "待審"
+    "Pending review": "待審",
+    "Clear all history for this page? This cannot be undone.": "清空這個頁面的全部歷史？此操作無法復原。",
+    "Clear history": "清空歷史",
+    "Delete": "刪除",
+    "Delete this version": "刪除這個版本",
+    "Delete version {:id}? This cannot be undone.": "刪除版本 {:id}？此操作無法復原。",
+    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "頁面預設按 Markdown 渲染；單獨一行寫 @nomencode，整頁改用 NomenCode 渲染。",
+    "History cleared": "歷史已清空",
+    "Version deleted": "版本已刪除",
+    "View source": "檢視原始碼"
 }

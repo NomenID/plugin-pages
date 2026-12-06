@@ -23,6 +23,7 @@ class Plugin
 
         NomenCode::register('redirect');
         NomenCode::register('nav');
+        NomenCode::register('nomencode');
         // @pages 由 Controller 换成目录列表，行本身留着，渲染后再替换
         NomenCode::register('pages', ['strip' => false]);
 
@@ -42,6 +43,8 @@ class Plugin
         Plugins::route('GET', $base . '/{slug:.*}/history', [Controller::class, 'history']);
         Plugins::route('GET', $base . '/{slug:.*}/history/{rev:\d+}', [Controller::class, 'revision']);
         Plugins::route('POST', $base . '/{slug:.*}/history/{rev:\d+}/restore', [Controller::class, 'restore'], ['auth']);
+        Plugins::route('POST', $base . '/{slug:.*}/history/{rev:\d+}/delete', [Controller::class, 'destroyRevision'], ['auth']);
+        Plugins::route('POST', $base . '/{slug:.*}/history/clear', [Controller::class, 'clearHistory'], ['auth']);
         Plugins::route('GET', $base . '/{slug:.*}/edit', [Controller::class, 'edit']);
         Plugins::route('POST', $base . '/{slug:.*}/edit', [Controller::class, 'update']);
         Plugins::route('POST', $base . '/{slug:.*}/delete', [Controller::class, 'destroy'], ['auth']);

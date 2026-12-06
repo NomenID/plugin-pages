@@ -107,5 +107,14 @@
     "Version restored": "Versão restaurada",
     "Version {:id}": "Versão {:id}",
     "{:count} unchanged lines": "{:count} linhas inalteradas",
-    "Pending review": "Aguarda revisão"
+    "Pending review": "Aguarda revisão",
+    "Clear all history for this page? This cannot be undone.": "Clear all history for this page? This cannot be undone.",
+    "Clear history": "Clear history",
+    "Delete": "Delete",
+    "Delete this version": "Delete this version",
+    "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
+    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
+    "History cleared": "History cleared",
+    "Version deleted": "Version deleted",
+    "View source": "View source"
 }

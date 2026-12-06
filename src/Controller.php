@@ -25,6 +25,10 @@ class Controller
 
         $main = Store::find(Store::MAIN_PAGE_SLUG, Settings::canEdit());
         if ($main !== null) {
+            if (self::wantsRaw()) {
+                self::raw($main);
+                return;
+            }
             self::display($main);
             return;
         }
@@ -75,7 +79,28 @@ class Controller
             }
         }
 
+        if (self::wantsRaw()) {
+            self::raw($page);
+            return;
+        }
+
         self::display($page);
+    }
+
+    private static function wantsRaw(): bool
+    {
+        return (string)($_GET['view'] ?? '') === 'nomenpagesraw';
+    }
+
+    /** 源代码视图：不渲染，按 text/plain 原样输出；草稿只有能编辑的人拿得到 */
+    private static function raw(array $page): void
+    {
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+
+        echo (string)($page['body'] ?? '');
+        exit;
     }
 
     /**
@@ -124,6 +149,7 @@ class Controller
 
         $canEdit = Settings::canEdit();
         $canDelete = Settings::canDelete();
+        $canViewHistory = Settings::canViewHistory();
         $pages = Store::all($canEdit);
         $nav = Store::nav();
 
@@ -141,10 +167,15 @@ class Controller
         }
 
         $toc = [];
-        $article = Markdown::renderDocument(
-            self::pagesDirectiveText((string)($parsed['text'] ?? $page['body']), $parsed),
-            $toc
-        );
+        $text = self::pagesDirectiveText((string)($parsed['text'] ?? $page['body']), $parsed);
+        if (NomenCode::first($parsed, 'nomencode') !== null) {
+            $article = NomenCode::render($text, ['slug' => (string)$page['slug']]);
+            $toc = method_exists(NomenCode::class, 'outline')
+                ? NomenCode::outline($text, ['slug' => (string)$page['slug']])
+                : [];
+        } else {
+            $article = Markdown::renderDocument($text, $toc);
+        }
         $article = self::replacePagesDirective($article, $canEdit);
 
         if ($isNotFound && $missingPath !== '' && $canEdit) {
@@ -163,6 +194,7 @@ class Controller
             'isAdmin' => Settings::isAdmin(),
             'canEdit' => $canEdit,
             'canDelete' => $canDelete,
+            'canViewHistory' => $canViewHistory,
             'article' => $article,
             'toc' => $toc,
             'panes' => self::hiddenPanes(),
@@ -304,6 +336,7 @@ class Controller
             'isAdmin' => false,
             'canEdit' => false,
             'canDelete' => false,
+            'canViewHistory' => false,
             'article' => $article,
             'toc' => [],
             'panes' => self::hiddenPanes(),
@@ -549,6 +582,11 @@ class Controller
 
     public static function history(string $slug): void
     {
+        if (!Settings::canViewHistory()) {
+            Response::error(404);
+            return;
+        }
+
         $slug = rawurldecode($slug);
         $page = Store::find($slug, true);
         if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
@@ -572,12 +610,18 @@ class Controller
             'isAdmin' => Settings::isAdmin(),
             'base' => Plugin::basePath(),
             'canEdit' => $canEdit,
+            'canDeleteHistory' => Settings::canDeleteHistory(),
             'notice' => Session::getFlash('pages_success'),
         ], t('Page history'));
     }
 
     public static function revision(string $slug, string $rev): void
     {
+        if (!Settings::canViewHistory()) {
+            Response::error(404);
+            return;
+        }
+
         $slug = rawurldecode($slug);
         $page = Store::find($slug, true);
         if ($page === null || ((int)$page['status'] !== 1 && !Settings::canEdit())) {
@@ -609,6 +653,7 @@ class Controller
             'isCurrent' => (int)$revision['id'] === Store::latestRevisionId((int)$page['id']),
             'base' => Plugin::basePath(),
             'canEdit' => Settings::canEdit(),
+            'canDeleteHistory' => Settings::canDeleteHistory(),
             'notice' => Session::getFlash('pages_success'),
         ], t('Version {:id}', ['id' => (int)$revision['id']]));
     }
@@ -632,6 +677,61 @@ class Controller
             'pages_success',
             $result['status'] === 'pending' ? t('Saved for review') : t('Version restored')
         );
+        Response::redirect(Plugin::basePath() . '/' . $page['slug'] . '/history');
+    }
+
+    public static function destroyRevision(string $slug, string $rev): void
+    {
+        self::requireCsrf();
+        self::requireHistoryDeleter();
+        $slug = rawurldecode($slug);
+
+        $page = Store::find($slug, true);
+        $revision = Store::revision((int)$rev);
+        if ($page === null || $revision === null || (int)$revision['page_id'] !== (int)$page['id']) {
+            Response::error(404);
+            return;
+        }
+
+        Store::deleteRevision((int)$rev);
+
+        ActivityLog::record([
+            'action'      => 'pages.history.delete',
+            'category'    => ActivityLog::CAT_PAGES,
+            'target_type' => 'page',
+            'target_id'   => (string)$page['id'],
+            'target_name' => (string)$page['slug'],
+            'summary'     => '删除页面「' . $page['title'] . '」的历史版本 #' . (int)$rev,
+        ]);
+
+        Session::flash('pages_success', t('Version deleted'));
+        Response::redirect(Plugin::basePath() . '/' . $page['slug'] . '/history');
+    }
+
+    public static function clearHistory(string $slug): void
+    {
+        self::requireCsrf();
+        self::requireHistoryDeleter();
+        $slug = rawurldecode($slug);
+
+        $page = Store::find($slug, true);
+        if ($page === null) {
+            Response::error(404);
+            return;
+        }
+
+        $count = Store::clearRevisions((int)$page['id']);
+
+        ActivityLog::record([
+            'action'      => 'pages.history.clear',
+            'category'    => ActivityLog::CAT_PAGES,
+            'target_type' => 'page',
+            'target_id'   => (string)$page['id'],
+            'target_name' => (string)$page['slug'],
+            'summary'     => '清空页面「' . $page['title'] . '」的历史（' . $count . ' 条）',
+        ]);
+
+        Session::flash('pages_success', t('History cleared'));
         Response::redirect(Plugin::basePath() . '/' . $page['slug'] . '/history');
     }
 
@@ -661,6 +761,15 @@ class Controller
     private static function requireDeleter(): void
     {
         if (Settings::canDelete()) {
+            return;
+        }
+
+        Response::error(403);
+    }
+
+    private static function requireHistoryDeleter(): void
+    {
+        if (Settings::canDeleteHistory()) {
             return;
         }
 
@@ -740,7 +849,9 @@ class Controller
             'error' => $error,
             'base' => Plugin::basePath(),
             'canDelete' => Settings::canDelete(),
-            'historyUrl' => $isNew ? '' : Plugin::basePath() . '/' . $page['slug'] . '/history',
+            'historyUrl' => $isNew || !Settings::canViewHistory()
+                ? ''
+                : Plugin::basePath() . '/' . $page['slug'] . '/history',
             'pending' => $pending,
         ], $isNew
             ? t('New page')
