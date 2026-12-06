@@ -154,10 +154,10 @@ class Controller
         $nav = Store::nav();
 
         $parsed = NomenCode::parse((string)$page['body'], ['slug' => (string)$page['slug']]);
-        $redirect = NomenCode::first($parsed, 'redirect');
+        $redirect = NomenCode::redirect($parsed);
         if ($redirect !== null) {
-            $target = (string)($redirect['args']['target'] ?? $redirect['positional'][0] ?? '');
-            $status = self::redirectStatus((string)($redirect['args']['way'] ?? ''));
+            $target = $redirect['target'];
+            $status = $redirect['status'];
             if (self::safeRedirect($target)) {
                 self::logRedirect((string)$page['slug'], $target);
                 Response::redirect($target, $status);
@@ -382,13 +382,6 @@ class Controller
 
         Session::flash('pages_success', t('Navigation saved'));
         Response::redirect('/admin/content?tab=nav');
-    }
-
-    private static function redirectStatus(string $way): int
-    {
-        $way = strtolower(trim($way));
-
-        return in_array($way, ['temporary', '302'], true) ? 302 : 301;
     }
 
     private static function safeRedirect(string $target): bool

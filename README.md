@@ -78,7 +78,15 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
 打不开的地址会显示站内的 404 页面，排版跟文档页一致，带「全部文档」入口。管理员在 `/w` 的缺页上还能直接点「创建这个页面」，地址已经填好。
 
 想换成自己的，新建一个地址为 `404` 的页面就行；保存后它对所有打不开的地址生效（`/w` 之外也算）。
-它不会出现在文档列表、侧栏的上一页 / 下一页和 sitemap 里。页面里可以写 `@redirect`，把 404 全导到别处。
+它不会出现在文档列表、侧栏的上一页 / 下一页和 sitemap 里。页面里可以写 `@redirect`，把 404 全导到别处：
+
+```
+@redirect|target=/w/start
+@redirect|target=/w/start|302
+```
+
+状态码写法跟 NomenCode 一致（`code=` / `status=` / `permanent` / `temporary` / 位置 301 或 302），
+都不写时用 `config/nomencode.php` 的 `redirect_status`，默认 301。
 
 ## Sitemap
 

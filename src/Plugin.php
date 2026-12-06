@@ -21,7 +21,7 @@ class Plugin
     {
         $base = self::basePath();
 
-        NomenCode::register('redirect');
+        // @redirect 由核心注册，Pages 只负责交付
         NomenCode::register('nav');
         NomenCode::register('nomencode');
         // @pages 由 Controller 换成目录列表，行本身留着，渲染后再替换
