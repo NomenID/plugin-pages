@@ -69,6 +69,16 @@ class Plugin
         Hooks::add('bot.scopes', [Bot::class, 'scopes'], 10, 'pages');
         Bot::registerActions();
 
+        // 关掉文档 sitemap 时，核心的 /sitemap.xml 也不再指向一个 404
+        Hooks::add('sitemap.xml', static function (string $xml): string {
+            if (Settings::sitemap()) {
+                return $xml;
+            }
+
+            return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+                . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>' . "\n";
+        }, 10, 'pages');
+
         // sitemap 定时预生成：频率由 sitemap_interval 决定；关掉 sitemap 就不注册任务
         Hooks::add('schedule.tasks', static function (array $tasks): array {
             if (!Settings::sitemap()) {
