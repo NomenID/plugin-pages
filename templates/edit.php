@@ -54,8 +54,10 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
 
         <div class="form-group">
             <label for="page-body"><?= t('Body') ?></label>
-            <textarea id="page-body" name="body" rows="22" spellcheck="false"><?= htmlspecialchars((string)($page['body'] ?? '')) ?></textarea>
-            <p class="form-hint"><?= t('Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.') ?></p>
+            <textarea id="page-body" name="body" rows="22" spellcheck="false"<?= $editorAttrs !== '' ? ' ' . $editorAttrs : '' ?>><?= htmlspecialchars((string)($page['body'] ?? '')) ?></textarea>
+            <?php if (!$isNomenCode): ?>
+                <p class="form-hint"><?= t('Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.') ?></p>
+            <?php endif; ?>
         </div>
 
         <div class="form-group">
@@ -90,3 +92,8 @@ $confirm = htmlspecialchars(t('Delete this page?'), ENT_QUOTES);
         </form>
     <?php endif; ?>
 </div>
+
+<?php if ($editorAvailable && $isNomenCode && $editorJs !== ''): ?>
+    <link rel="stylesheet" href="<?= htmlspecialchars($editorCss) ?>">
+    <script src="<?= htmlspecialchars($editorJs) ?>" defer></script>
+<?php endif; ?>

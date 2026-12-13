@@ -37,8 +37,7 @@ class Plugin
         Plugins::route('GET', $base . '/sitemap', [Controller::class, 'sitemap']);
         Plugins::route('GET', $base . '/sitemap.xml', [Controller::class, 'sitemap']);
         Plugins::route('GET', $base . '/assets/pages', [Controller::class, 'css']);
-        Plugins::route('GET', $base . '/assets/pages-js', [Controller::class, 'js']);
-        Plugins::route('GET', $base . '/-/search', [Controller::class, 'search'], ['auth', 'admin']);
+        Plugins::route('GET', $base . '/-/search', [Controller::class, 'search'], ['auth']);
         Plugins::route('POST', $base . '/-/review/{rev:\d+}', [Controller::class, 'review'], ['auth', 'admin']);
         Plugins::route('GET', $base . '/{slug:.*}/history', [Controller::class, 'history']);
         Plugins::route('GET', $base . '/{slug:.*}/history/{rev:\d+}', [Controller::class, 'revision']);
@@ -104,7 +103,10 @@ class Plugin
         $request = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '');
         $page = (string)($_GET['page'] ?? '');
         if (str_starts_with($request, '/admin/content') || $page === 'admin/content') {
-            Plugins::script('pages', 'admin-nav.js');
+            $site = Assets::file('site');
+            if ($site !== '') {
+                Plugins::script('pages', 'dist/' . $site);
+            }
         }
     }
 

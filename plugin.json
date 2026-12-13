@@ -1,13 +1,13 @@
 {
     "name": "Pages",
-    "version": "2.2.3",
+    "version": "2.3.0",
     "description": "In-site documentation: write guides inside {:sitename}, no separate docs site needed",
     "license": "Apache-2.0",
     "author": [
         "Yunyun (Wang Yaoze)"
     ],
     "requires": {
-        "Nomen": ">=1.16.5"
+        "Nomen": ">=1.18.0"
     },
     "autoload": {
         "Nomen\\Plugin\\Pages\\": "src/"

@@ -432,13 +432,14 @@ class Controller
         self::requireEditor();
 
         $slug = $_GET['slug'] ?? '';
+        $editor = \Nomen\Src\NomenCode\Editor::available();
 
         self::form([
             'id' => 0,
             'slug' => is_string($slug) ? Store::makeSlug($slug) : '',
             'title' => '',
             'summary' => '',
-            'body' => '',
+            'body' => $editor ? "@nomencode\n\n" : '',
             'status' => 1,
             'sort_order' => 0,
             'updated_at' => '',
@@ -561,9 +562,11 @@ class Controller
         Response::redirect('/admin/content?tab=pending');
     }
 
-    /** 后台导航编辑器用：按标题 / 地址找页面，最多 20 条 */
+    /** 后台导航编辑器和编辑器链接选择器用：按标题 / 地址找页面，最多 20 条 */
     public static function search(): void
     {
+        self::requireEditor();
+
         $query = trim((string)($_GET['q'] ?? ''));
         $items = array_map(static fn(array $page): array => [
             'slug' => (string)$page['slug'],
@@ -783,20 +786,6 @@ class Controller
         exit;
     }
 
-    public static function js(): void
-    {
-        $file = __DIR__ . '/../assets/pages.js';
-        if (!is_file($file)) {
-            Response::error(404);
-            return;
-        }
-
-        header('Content-Type: text/javascript; charset=utf-8');
-        header('Cache-Control: public, max-age=3600');
-        readfile($file);
-        exit;
-    }
-
     public static function sitemap(): void
     {
         if (!Settings::sitemap()) {
@@ -843,6 +832,23 @@ class Controller
             }
         }
 
+        $body = (string)($page['body'] ?? '');
+        $isNomenCode = self::isNomenCodeBody($body);
+        $editorAvailable = \Nomen\Src\NomenCode\Editor::available();
+        $editorAttrs = '';
+        $editorJs = '';
+        $editorCss = '';
+        if ($editorAvailable && $isNomenCode) {
+            $editorAttrs = \Nomen\Src\NomenCode\Editor::attributes([
+                'linkSearch' => [
+                    'url'  => Plugin::basePath() . '/-/search',
+                    'base' => Plugin::basePath() . '/',
+                ],
+            ]);
+            $editorJs = \Nomen\Src\NomenCode\Editor::jsUrl();
+            $editorCss = \Nomen\Src\NomenCode\Editor::cssUrl();
+        }
+
         self::render('edit', [
             'page' => $page,
             'isNew' => $isNew,
@@ -853,9 +859,25 @@ class Controller
                 ? ''
                 : Plugin::basePath() . '/' . $page['slug'] . '/history',
             'pending' => $pending,
+            'isNomenCode' => $isNomenCode,
+            'editorAvailable' => $editorAvailable,
+            'editorAttrs' => $editorAttrs,
+            'editorJs' => $editorJs,
+            'editorCss' => $editorCss,
         ], $isNew
             ? t('New page')
             : t('Edit: {:title}', ['title' => (string)($page['title'] ?? '')]));
+    }
+
+    private static function isNomenCodeBody(string $body): bool
+    {
+        foreach (preg_split('/\R/', $body) ?: [] as $line) {
+            if (preg_match('/^\s*@nomencode(?:\||\s*$)/i', $line) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function render(string $template, array $data, string $title): void
@@ -930,9 +952,6 @@ class Controller
 
     private static function jsUrl(): string
     {
-        $file = __DIR__ . '/../assets/pages.js';
-        $v = is_file($file) ? substr(md5_file($file), 0, 8) : '0';
-
-        return Plugin::basePath() . '/assets/pages-js?v=' . $v;
+        return Assets::url('site');
     }
 }
