@@ -104,8 +104,9 @@ class Controller
     }
 
     /**
-     * 站点其它没有命中的地址也交给这里：有 404 页面就用它，没有就用带文档外壳的缺页视图。
-     * 接口和静态资源留给核心，别让 JSON 客户端收到一页 HTML。
+     * 挂载点下没有命中的地址（主要是 HEAD 请求）也交给这里：有 404 页面就用它，
+     * 没有就用带文档外壳的缺页视图。挂载点之外属于站点自己的地址空间，
+     * 一律不接管，让核心返回它自己的 404。接口和静态资源同样留给核心。
      */
     public static function siteNotFound(string $method, string $path): ?bool
     {
@@ -114,6 +115,11 @@ class Controller
         }
 
         $path = '/' . trim($path, '/');
+        $base = Plugin::basePath();
+        if ($path !== $base && !str_starts_with($path, $base . '/')) {
+            return null;
+        }
+
         if (preg_match('#\.[A-Za-z0-9]{1,8}$#', $path)) {
             return null;
         }
