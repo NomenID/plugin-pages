@@ -7,7 +7,7 @@
         "Yunyun (Wang Yaoze)"
     ],
     "requires": {
-        "Nomen": ">=1.18.0"
+        "Nomen": ">=1.20.0"
     },
     "autoload": {
         "Nomen\\Plugin\\Pages\\": "src/"
