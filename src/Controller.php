@@ -174,7 +174,7 @@ class Controller
 
         $toc = [];
         $text = self::pagesDirectiveText((string)($parsed['text'] ?? $page['body']), $parsed);
-        if (NomenCode::first($parsed, 'nomencode') !== null) {
+        if (Format::isNomenCode((string)$page['body'], $parsed)) {
             $article = NomenCode::render($text, ['slug' => (string)$page['slug']]);
             $toc = method_exists(NomenCode::class, 'outline')
                 ? NomenCode::outline($text, ['slug' => (string)$page['slug']])
@@ -839,7 +839,7 @@ class Controller
         }
 
         $body = (string)($page['body'] ?? '');
-        $isNomenCode = self::isNomenCodeBody($body);
+        $isNomenCode = Format::isNomenCode($body);
         $editorAvailable = \Nomen\Src\NomenCode\Editor::available();
         $editorAttrs = '';
         $editorJs = '';
@@ -873,17 +873,6 @@ class Controller
         ], $isNew
             ? t('New page')
             : t('Edit: {:title}', ['title' => (string)($page['title'] ?? '')]));
-    }
-
-    private static function isNomenCodeBody(string $body): bool
-    {
-        foreach (preg_split('/\R/', $body) ?: [] as $line) {
-            if (preg_match('/^\s*@nomencode(?:\||\s*$)/i', $line) === 1) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static function render(string $template, array $data, string $title): void

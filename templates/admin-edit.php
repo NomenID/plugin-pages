@@ -56,7 +56,7 @@ $cancel = '/admin/content?tab=all';
         </label>
 
         <label class="a-field">
-            <span class="a-field__label"><?= t('Body (Markdown)') ?></span>
+            <span class="a-field__label"><?= t('Body') ?></span>
             <textarea class="a-input a-textarea a-mono" name="body" rows="18" required><?= htmlspecialchars((string)$page['body']) ?></textarea>
         </label>
 

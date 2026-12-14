@@ -8,6 +8,7 @@
  */
 
 use Nomen\Plugin\Pages\Diff;
+use Nomen\Plugin\Pages\Format;
 use Nomen\Plugin\Pages\Markdown;
 use Nomen\Src\Csrf;
 use Nomen\Src\Time;
@@ -102,7 +103,8 @@ $oldValues = [
 
     <details class="docs-revision__preview">
         <summary><?= t('Preview') ?></summary>
-        <div class="docs-body"><?= Markdown::render((string)$revision['body']) ?></div>
+        <?php $revisionBody = (string)$revision['body']; ?>
+        <div class="docs-body"><?= Format::isNomenCode($revisionBody) ? \Nomen\Src\NomenCode::render($revisionBody) : Markdown::render($revisionBody) ?></div>
     </details>
 
     <?php if ($canEdit && !$isCurrent): ?>

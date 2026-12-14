@@ -28,7 +28,6 @@
     "Updated {:date}": "อัปเดตเมื่อ {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "โหมดอัตโนมัติจะสร้างแถบด้านข้างจากโครงสร้างสลักและลำดับการเรียง หน้าใหม่จะขึ้นเองโดยไม่ต้องกลับมาแก้ฟอร์มนี้ ช่องด้านล่างจะถูกละเว้น",
     "Available page slugs": "สลักหน้าที่ใช้ได้",
-    "Body (Markdown)": "เนื้อหา (Markdown)",
     "Build it from the directory": "สร้างจากไดเรกทอรี",
     "Delete \"{:title}\"? This cannot be undone.": "ลบ \"{:title}\"? ทำแล้วย้อนกลับไม่ได้",
     "Directory summary": "คำสรุปของไดเรกทอรี",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

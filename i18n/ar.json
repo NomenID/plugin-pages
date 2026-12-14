@@ -28,7 +28,6 @@
     "Updated {:date}": "حُدِّث {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "الوضع التلقائي يبني الشريط الجانبي من شجرة العناوين وترتيبها، فتظهر الصفحات الجديدة دون تعديل هذا النموذج. يُتجاهل الصندوق أدناه.",
     "Available page slugs": "عناوين الصفحات المتاحة",
-    "Body (Markdown)": "المتن (Markdown)",
     "Build it from the directory": "بناؤه تلقائيًا من الدليل",
     "Delete \"{:title}\"? This cannot be undone.": "حذف «{:title}»؟ لا يمكن التراجع.",
     "Directory summary": "ملخص الدليل",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

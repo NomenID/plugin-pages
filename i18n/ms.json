@@ -28,7 +28,6 @@
     "Updated {:date}": "Dikemas kini {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "Mod automatik membina bar sisi daripada pokok slug dan urutan susunan, halaman baharu muncul tanpa perlu mengedit borang ini. Kotak di bawah diabaikan.",
     "Available page slugs": "Slug halaman yang tersedia",
-    "Body (Markdown)": "Kandungan (Markdown)",
     "Build it from the directory": "Bina daripada direktori",
     "Delete \"{:title}\"? This cannot be undone.": "Padam \"{:title}\"? Tindakan ini tidak boleh diundur.",
     "Directory summary": "Ringkasan direktori",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

@@ -28,7 +28,6 @@
     "Updated {:date}": "{:date} に更新",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "自動モードはスラッグの階層と並び順からサイドバーを組み立てます。新しいページはフォームを編集し直さなくても表示されます。下の入力欄は無視されます。",
     "Available page slugs": "利用できるページのスラッグ",
-    "Body (Markdown)": "本文（Markdown）",
     "Build it from the directory": "ディレクトリから自動生成",
     "Delete \"{:title}\"? This cannot be undone.": "「{:title}」を削除しますか？元に戻せません。",
     "Directory summary": "ディレクトリの概要",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

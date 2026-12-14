@@ -28,7 +28,6 @@
     "Updated {:date}": "Atualizado em {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "O modo automático constrói a barra lateral a partir da árvore de slugs e da ordem de classificação, então as páginas novas aparecem sem editar este formulário. O campo abaixo é ignorado.",
     "Available page slugs": "Slugs de páginas disponíveis",
-    "Body (Markdown)": "Corpo (Markdown)",
     "Build it from the directory": "Construir a partir do diretório",
     "Delete \"{:title}\"? This cannot be undone.": "Excluir \"{:title}\"? Não é possível desfazer.",
     "Directory summary": "Resumo do diretório",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

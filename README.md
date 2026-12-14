@@ -155,7 +155,13 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 
 ## 正文格式
 
-默认按 Markdown 渲染：标题、段落、列表、引用、代码块、表格、链接、图片、粗体、斜体和删除线。
+页面按正文判断用 Markdown 还是 NomenCode 渲染：
+
+- 声明优先：单独一行写 `@nomencode`，整页按 NomenCode 渲染，不管前面写了什么。
+- 没写声明时看正文特征：Markdown 的 `#` 标题、列表、引用、代码围栏、链接、强调、行内代码，NomenCode 的 `::` 标题 / 块、`{}` 行内标签 / 函数、`{{模板}}`、其它 NomenCode 指令。两种都有就按正文里先出现的那一种。
+- 两种特征都没有时按 Markdown 渲染。
+
+Markdown 支持标题、段落、列表、引用、代码块、表格、链接、图片、粗体、斜体和删除线。
 链接只放行 http(s)、mailto 和站内相对地址。
 
 正文可以直接写 HTML。块级标签（`<div>`、`<table>`、`<details>` 等）单独占一行就开始一个 HTML 块，
@@ -163,9 +169,8 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 `script`、`style`、表单控件、SVG、事件属性和 `javascript:` 地址会被丢掉。把 `config/plugins/pages.json`
 的 `html` 设为 `false` 可以关掉，关掉后 HTML 全部按文本显示。
 
-在第一行单独写 `@nomencode`，整页改用 NomenCode 渲染。NomenCode 的 `::` 标题、`{}` 行内、
-`::table` 表格、`::html` 安全 HTML 块和裸 HTML 标签都能用，标题锚点和右侧目录照常生成。两种模式不要混用：
-写了 `@nomencode` 的页面不会再把 Markdown 当格式解析。
+NomenCode 的 `::` 标题、`{}` 行内、`::table` 表格、`::html` 安全 HTML 块和裸 HTML 标签都能用，
+标题锚点和右侧目录照常生成。
 
 标题带锚点（`## 安装` → `#安装`，重名自动加 `-1`），可以直接链到某一节。正文的 h2 / h3 会生成
 **本页目录**：宽屏挂在右侧，窄屏收成正文上方一块可折叠的区域；没有 h2 / h3 的页面不显示。
@@ -197,7 +202,7 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 | 字段 | 说明 |
 |---|---|
 | `slug` | 地址，唯一；可以带 `/` 表示层级 |
-| `title` / `summary` / `body` | 标题、列表摘要、正文（Markdown，或写了 `@nomencode` 的 NomenCode） |
+| `title` / `summary` / `body` | 标题、列表摘要、正文（Markdown 或 NomenCode，按正文检测） |
 | `status` | 1 发布，0 草稿 |
 | `sort_order` | 列表和侧栏排序，小的在前 |
 | `updated_by` | 最后修改的管理员 |

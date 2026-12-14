@@ -28,7 +28,6 @@
     "Updated {:date}": "更新於 {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "自動生成按 slug 樹和排序拼出來，新頁面不用回來改；下面的條目框會被忽略。",
     "Available page slugs": "可用的頁面地址",
-    "Body (Markdown)": "正文（Markdown）",
     "Build it from the directory": "按目錄自動生成",
     "Delete \"{:title}\"? This cannot be undone.": "刪除「{:title}」？刪除後無法恢復。",
     "Directory summary": "目錄摘要",
@@ -113,7 +112,6 @@
     "Delete": "刪除",
     "Delete this version": "刪除這個版本",
     "Delete version {:id}? This cannot be undone.": "刪除版本 {:id}？此操作無法復原。",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "頁面預設按 Markdown 渲染；單獨一行寫 @nomencode，整頁改用 NomenCode 渲染。",
     "History cleared": "歷史已清空",
     "Version deleted": "版本已刪除",
     "View source": "檢視原始碼"

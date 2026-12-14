@@ -28,7 +28,6 @@
     "Updated {:date}": "Оновлено {:date}",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "Автоматичний режим будує бічну панель з дерева слагів і порядку сортування, тож нові сторінки з'являються самі, без редагування цієї форми. Поле нижче ігнорується.",
     "Available page slugs": "Доступні слаги сторінок",
-    "Body (Markdown)": "Текст (Markdown)",
     "Build it from the directory": "Будувати з каталогу",
     "Delete \"{:title}\"? This cannot be undone.": "Видалити «{:title}»? Цю дію не можна скасувати.",
     "Directory summary": "Опис каталогу",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"

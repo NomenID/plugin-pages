@@ -28,7 +28,6 @@
     "Updated {:date}": "{:date} 업데이트",
     "Automatic mode builds the sidebar from the slug tree and sort order, so new pages show up without editing this form. The box below is ignored.": "자동 모드는 슬러그 트리와 정렬 순서로 사이드바를 만듭니다. 새 페이지도 이 폼을 고칠 필요 없이 나타나며, 아래 입력란은 무시됩니다.",
     "Available page slugs": "사용 가능한 페이지 슬러그",
-    "Body (Markdown)": "본문 (Markdown)",
     "Build it from the directory": "디렉터리에서 자동 생성",
     "Delete \"{:title}\"? This cannot be undone.": "'{:title}'을(를) 삭제할까요? 되돌릴 수 없습니다.",
     "Directory summary": "디렉터리 요약",
@@ -113,7 +112,6 @@
     "Delete": "Delete",
     "Delete this version": "Delete this version",
     "Delete version {:id}? This cannot be undone.": "Delete version {:id}? This cannot be undone.",
-    "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.": "Each page is Markdown by default. Add @nomencode on its own line to render the whole page with NomenCode instead.",
     "History cleared": "History cleared",
     "Version deleted": "Version deleted",
     "View source": "View source"
