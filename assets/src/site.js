@@ -266,6 +266,7 @@ document.documentElement.classList.add('docs-js');
     function setLoading(on) {
         if (sentinel) {
             sentinel.classList.toggle('is-loading', on);
+            sentinel.setAttribute('aria-hidden', on ? 'false' : 'true');
         }
     }
 
@@ -295,6 +296,12 @@ document.documentElement.classList.add('docs-js');
     function appendHtml(html) {
         var template = document.createElement('template');
         template.innerHTML = html;
+        Array.prototype.forEach.call(template.content.children, function (node, index) {
+            node.classList.add('docs-chunk-enter');
+            if (index > 0 && index < 4) {
+                node.style.setProperty('--docs-chunk-delay', (index * 35) + 'ms');
+            }
+        });
         if (sentinel) {
             body.insertBefore(template.content, sentinel);
         } else {

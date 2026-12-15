@@ -85,7 +85,7 @@ $layout = 'docs-layout'
             <div class="docs-notice"><?= htmlspecialchars((string)$notice) ?></div>
         <?php endif; ?>
 
-        <div class="docs-body"<?php if ($chunked): ?> data-docs-chunks data-chunk-url="<?= htmlspecialchars($chunkUrl) ?>" data-chunk-next="<?= (int)$chunkNext ?>"<?php endif; ?>><?= $article ?><?php if ($chunked): ?><div class="docs-chunk-sentinel" aria-hidden="true"><span class="docs-chunk-sentinel__loading"><?= htmlspecialchars(t('Loading…')) ?></span></div><?php endif; ?></div>
+        <div class="docs-body"<?php if ($chunked): ?> data-docs-chunks data-chunk-url="<?= htmlspecialchars($chunkUrl) ?>" data-chunk-next="<?= (int)$chunkNext ?>"<?php endif; ?>><?= $article ?><?php if ($chunked): ?><div class="docs-chunk-sentinel" role="status" aria-live="polite" aria-hidden="true"><span class="docs-chunk-sentinel__inner"><span class="docs-chunk-sentinel__dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="docs-chunk-sentinel__loading"><?= htmlspecialchars(t('Loading…')) ?></span></span></div><?php endif; ?></div>
 
         <?php if ($pager['prev'] !== null || $pager['next'] !== null): ?>
             <nav class="docs-pager" aria-label="<?= htmlspecialchars(t('Docs')) ?>">
