@@ -45,9 +45,17 @@ final class Sitemap
 
         $urls = [];
         $latest = '';
+        $mainNoIndex = false;
 
         foreach ($pages as $page) {
             $slug = (string)$page['slug'];
+            $full = Store::find($slug, false) ?? $page;
+            if (IndexPolicy::isNoIndex($full)) {
+                if ($slug === Store::MAIN_PAGE_SLUG) {
+                    $mainNoIndex = true;
+                }
+                continue;
+            }
             if ($slug === Store::MAIN_PAGE_SLUG) {
                 $latest = max($latest, substr((string)($page['updated_at'] ?? ''), 0, 10));
                 continue;
@@ -71,8 +79,10 @@ final class Sitemap
 
         $entries = [
             ['loc' => $baseUrl . '/', 'lastmod' => ''],
-            ['loc' => $baseUrl . $base, 'lastmod' => $latest],
         ];
+        if (!$mainNoIndex) {
+            $entries[] = ['loc' => $baseUrl . $base, 'lastmod' => $latest];
+        }
 
         foreach ($urls as $path => $lastmod) {
             $entries[] = ['loc' => $baseUrl . $base . '/' . $path, 'lastmod' => $lastmod];

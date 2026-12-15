@@ -52,15 +52,10 @@ document.documentElement.classList.add('docs-js');
     });
 })();
 
-// 手机宽度下章节默认收起，和 MediaWiki 的移动端一样：首段留在外面，点标题展开。
+// 手机宽度下章节默认收起：首段留在外面，点标题展开。
 (function () {
     var body = document.querySelector('.docs-body');
     if (!body) {
-        return;
-    }
-
-    var sections = Array.prototype.slice.call(body.querySelectorAll('.docs-section'));
-    if (!sections.length) {
         return;
     }
 
@@ -96,56 +91,88 @@ document.documentElement.classList.add('docs-js');
         }
     }
 
-    function collapseForViewport() {
-        var target = hashTarget();
-        sections.forEach(function (section) {
-            var containsTarget = target && section.contains(target);
-            setCollapsed(section, isMobile() && !containsTarget);
-        });
-    }
-
-    sections.forEach(function (section) {
-        var button = section.querySelector('.docs-section__toggle');
-        if (!button) {
-            return;
-        }
-
-        var heading = section.querySelector('.docs-section__head h2');
-        if (heading) {
-            heading.addEventListener('click', function (event) {
-                if (!isMobile() || event.target.closest('a')) {
-                    return;
-                }
-                var panel = section.querySelector('.docs-section__body');
-                setCollapsed(section, panel ? !panel.hidden : true);
-            });
-        }
-
-        button.addEventListener('click', function () {
-            var panel = section.querySelector('.docs-section__body');
-            setCollapsed(section, panel ? !panel.hidden : true);
-        });
-
-        var panel = section.querySelector('.docs-section__body');
-        if (panel && 'onbeforematch' in panel) {
-            panel.addEventListener('beforematch', function () {
-                setCollapsed(section, false);
-            });
-        }
-    });
-
-    collapseForViewport();
-
-    window.addEventListener('hashchange', function () {
-        var target = hashTarget();
+    function expandTarget(target) {
         if (!target) {
             return;
         }
-        sections.forEach(function (section) {
+        body.querySelectorAll('.docs-section').forEach(function (section) {
             if (section.contains(target)) {
                 setCollapsed(section, false);
             }
         });
+    }
+
+    function enhance() {
+        body.querySelectorAll('.docs-section').forEach(function (section) {
+            if (section.dataset.docsReady === '1') {
+                return;
+            }
+            section.dataset.docsReady = '1';
+
+            var panel = section.querySelector('.docs-section__body');
+            if (panel && 'onbeforematch' in panel) {
+                panel.addEventListener('beforematch', function () {
+                    setCollapsed(section, false);
+                });
+            }
+            var target = hashTarget();
+            setCollapsed(section, isMobile() && !(target && section.contains(target)));
+        });
+    }
+
+    function collapseForViewport() {
+        var target = hashTarget();
+        body.querySelectorAll('.docs-section').forEach(function (section) {
+            setCollapsed(section, isMobile() && !(target && section.contains(target)));
+        });
+    }
+
+    body.addEventListener('click', function (event) {
+        if (!event.target || !event.target.closest) {
+            return;
+        }
+
+        var toggle = event.target.closest('.docs-section__toggle');
+        if (toggle && body.contains(toggle)) {
+            var toggleSection = toggle.closest('.docs-section');
+            var togglePanel = toggleSection ? toggleSection.querySelector('.docs-section__body') : null;
+            if (togglePanel) {
+                setCollapsed(toggleSection, !togglePanel.hidden);
+            }
+            return;
+        }
+
+        if (!isMobile() || event.target.closest('a')) {
+            return;
+        }
+        var heading = event.target.closest('.docs-section__head h2');
+        if (!heading) {
+            return;
+        }
+        var section = heading.closest('.docs-section');
+        var panel = section ? section.querySelector('.docs-section__body') : null;
+        if (panel) {
+            setCollapsed(section, !panel.hidden);
+        }
+    });
+
+    enhance();
+    collapseForViewport();
+
+    window.addEventListener('hashchange', function () {
+        expandTarget(hashTarget());
+    });
+
+    document.addEventListener('docs:chunks-loaded', function () {
+        enhance();
+        expandTarget(hashTarget());
+    });
+
+    document.addEventListener('docs:reveal', function (event) {
+        var id = event.detail && event.detail.id;
+        if (id) {
+            expandTarget(document.getElementById(id));
+        }
     });
 
     if (query) {
@@ -179,14 +206,11 @@ document.documentElement.classList.add('docs-js');
     });
 
     var headings = Array.prototype.slice.call(body.querySelectorAll('h2[id], h3[id]'));
-    if (!headings.length) {
-        return;
-    }
-
     var ticking = false;
 
     function update() {
         ticking = false;
+        headings = Array.prototype.slice.call(body.querySelectorAll('h2[id], h3[id]'));
         var current = null;
         headings.forEach(function (heading) {
             if (heading.getBoundingClientRect().top <= 100) {
@@ -215,7 +239,231 @@ document.documentElement.classList.add('docs-js');
 
     window.addEventListener('scroll', request, { passive: true });
     window.addEventListener('resize', request);
+    document.addEventListener('docs:chunks-loaded', request);
     update();
+})();
+
+// 长文档按块加载：滚到页尾附近时取下一块；锚点指向还没加载的章节时先取到再跳
+(function () {
+    var body = document.querySelector('.docs-body[data-docs-chunks]');
+    if (!body) {
+        return;
+    }
+
+    var url = body.getAttribute('data-chunk-url') || '';
+    if (!url) {
+        return;
+    }
+
+    var next = parseInt(body.getAttribute('data-chunk-next') || '', 10);
+    if (!next || next < 0) {
+        next = 1;
+    }
+    var sentinel = body.querySelector('.docs-chunk-sentinel');
+    var pending = null;
+    var observer = null;
+
+    function setLoading(on) {
+        if (sentinel) {
+            sentinel.classList.toggle('is-loading', on);
+        }
+    }
+
+    function notifyLoaded() {
+        var event;
+        try {
+            event = new CustomEvent('docs:chunks-loaded', { bubbles: true });
+        } catch (e) {
+            event = document.createEvent('Event');
+            event.initEvent('docs:chunks-loaded', true, true);
+        }
+        document.dispatchEvent(event);
+    }
+
+    function notifyReveal(id) {
+        var detail = { id: id };
+        var event;
+        try {
+            event = new CustomEvent('docs:reveal', { detail: detail });
+        } catch (e) {
+            event = document.createEvent('CustomEvent');
+            event.initCustomEvent('docs:reveal', true, false, detail);
+        }
+        document.dispatchEvent(event);
+    }
+
+    function appendHtml(html) {
+        var template = document.createElement('template');
+        template.innerHTML = html;
+        if (sentinel) {
+            body.insertBefore(template.content, sentinel);
+        } else {
+            body.appendChild(template.content);
+        }
+    }
+
+    function load() {
+        if (next === null || next === undefined) {
+            return Promise.resolve(false);
+        }
+        if (pending) {
+            return pending;
+        }
+
+        var index = next;
+        setLoading(true);
+        pending = fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'chunk=' + index, {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' }
+        })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('chunk ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                if (!data || typeof data.html !== 'string') {
+                    throw new Error('invalid chunk');
+                }
+                appendHtml(data.html);
+                next = typeof data.next === 'number' ? data.next : null;
+                body.setAttribute('data-chunk-next', next === null ? '' : String(next));
+                pending = null;
+                setLoading(false);
+                if (next === null && sentinel) {
+                    if (observer) {
+                        observer.disconnect();
+                    }
+                    sentinel.remove();
+                    sentinel = null;
+                }
+                notifyLoaded();
+
+                return true;
+            })
+            .catch(function () {
+                pending = null;
+                setLoading(false);
+
+                return false;
+            });
+
+        return pending;
+    }
+
+    function decodeId(hash) {
+        if (!hash || hash.length < 2) {
+            return '';
+        }
+        try {
+            return decodeURIComponent(hash.slice(1));
+        } catch (e) {
+            return hash.slice(1);
+        }
+    }
+
+    function revealTarget(id) {
+        var target = document.getElementById(id);
+        if (!target) {
+            return;
+        }
+        notifyReveal(id);
+        target.scrollIntoView();
+    }
+
+    function ensureTarget(id) {
+        var target = document.getElementById(id);
+        if (target) {
+            return Promise.resolve(target);
+        }
+        if (next === null) {
+            return Promise.resolve(null);
+        }
+
+        return load().then(function (ok) {
+            if (!ok) {
+                return null;
+            }
+
+            return ensureTarget(id);
+        });
+    }
+
+    function nearSentinel() {
+        if (!sentinel) {
+            return false;
+        }
+
+        return sentinel.getBoundingClientRect().top < window.innerHeight + 600;
+    }
+
+    function loadWhileNear() {
+        if (next === null || !nearSentinel()) {
+            return;
+        }
+        load().then(function (ok) {
+            if (ok) {
+                loadWhileNear();
+            }
+        });
+    }
+
+    function revealHash() {
+        var id = decodeId(window.location.hash);
+        if (!id || document.getElementById(id)) {
+            return;
+        }
+        ensureTarget(id).then(function (target) {
+            if (target) {
+                revealTarget(id);
+            }
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
+        if (!link) {
+            return;
+        }
+        var href = link.getAttribute('href');
+        var id = decodeId(href);
+        if (!id || document.getElementById(id)) {
+            return;
+        }
+
+        event.preventDefault();
+        ensureTarget(id).then(function (target) {
+            if (!target) {
+                window.location.hash = href;
+                return;
+            }
+            if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+            } else {
+                window.location.hash = href;
+            }
+            revealTarget(id);
+        });
+    });
+
+    window.addEventListener('hashchange', revealHash);
+
+    if (sentinel) {
+        if ('IntersectionObserver' in window) {
+            observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        loadWhileNear();
+                    }
+                });
+            }, { rootMargin: '600px 0px' });
+            observer.observe(sentinel);
+        }
+        window.addEventListener('scroll', loadWhileNear, { passive: true });
+        loadWhileNear();
+    }
+    revealHash();
 })();
 
 (function () {

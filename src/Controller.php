@@ -19,6 +19,8 @@ use Nomen\Src\Session;
 
 class Controller
 {
+    private static bool $noindexActive = false;
+
     public static function index(): void
     {
         Store::ensureMainPage();
@@ -146,6 +148,51 @@ class Controller
         self::renderMissing($path, $docsPath);
     }
 
+    public static function metaRobots(array $directives, string $layout = 'default', string $path = ''): array
+    {
+        if (self::$noindexActive) {
+            $directives[] = 'noindex';
+            $directives = array_values(array_unique(array_filter(array_map(
+                static fn($directive): string => strtolower(trim((string)$directive)),
+                $directives
+            ))));
+        }
+
+        return $directives;
+    }
+
+    public static function chunk(string $slug): void
+    {
+        $path = trim(rawurldecode($slug), '/');
+        $page = Store::find($path, Settings::canEdit());
+        if ($page === null) {
+            Response::json(['error' => 'not_found'], 404);
+            return;
+        }
+
+        $index = $_GET['chunk'] ?? null;
+        if (!is_string($index) || preg_match('/^\d+$/', $index) !== 1) {
+            Response::json(['error' => 'bad_request'], 400);
+            return;
+        }
+        $index = (int)$index;
+
+        $extracted = IndexPolicy::extract((string)$page['body']);
+        $parsed = NomenCode::parse($extracted['body'], ['slug' => (string)$page['slug']]);
+        $doc = self::prepareArticle($page, $extracted['body'], $extracted['magic'], $parsed, Settings::canEdit(), false, '');
+        $chunks = Chunks::split($doc['article']);
+        if (!isset($chunks[$index])) {
+            Response::json(['error' => 'not_found'], 404);
+            return;
+        }
+
+        header('Cache-Control: private, no-store');
+        Response::json([
+            'html' => $chunks[$index],
+            'next' => isset($chunks[$index + 1]) ? $index + 1 : null,
+        ]);
+    }
+
     private static function display(array $page, bool $isNotFound = false, string $missingPath = ''): void
     {
         if ($isNotFound) {
@@ -159,7 +206,8 @@ class Controller
         $pages = Store::all($canEdit);
         $nav = Store::nav();
 
-        $parsed = NomenCode::parse((string)$page['body'], ['slug' => (string)$page['slug']]);
+        $extracted = IndexPolicy::extract((string)$page['body']);
+        $parsed = NomenCode::parse($extracted['body'], ['slug' => (string)$page['slug']]);
         $redirect = NomenCode::redirect($parsed);
         if ($redirect !== null) {
             $target = $redirect['target'];
@@ -172,9 +220,54 @@ class Controller
             error_log('[pages] ' . $page['slug'] . ' 的 redirect 目标不合法：' . $target);
         }
 
+        $doc = self::prepareArticle($page, $extracted['body'], $extracted['magic'], $parsed, $canEdit, $isNotFound, $missingPath);
+        self::$noindexActive = $doc['noindex'];
+
+        $isMain = (string)$page['slug'] === Store::MAIN_PAGE_SLUG;
+        $base = Plugin::basePath();
+        $chunks = Chunks::split($doc['article']);
+        $chunked = count($chunks) > 1;
+
+        self::render('page', [
+            'page' => $page,
+            'pages' => $pages,
+            'nav' => $nav,
+            'base' => $base,
+            'isAdmin' => Settings::isAdmin(),
+            'canEdit' => $canEdit,
+            'canDelete' => $canDelete,
+            'canViewHistory' => $canViewHistory,
+            'article' => $chunked ? $chunks[0] : $doc['article'],
+            'chunked' => $chunked,
+            'chunkUrl' => $chunked ? $base . '/-/chunk/' . $page['slug'] : '',
+            'chunkNext' => $chunked ? 1 : null,
+            'toc' => $doc['toc'],
+            'panes' => self::hiddenPanes(),
+            'crumbs' => $isMain ? [['label' => t('Docs'), 'href' => $base]] : Nav::crumbs($page, $base),
+            'pager' => $isNotFound || $isMain
+                ? ['prev' => null, 'next' => null]
+                : Nav::pager($nav, (string)$page['slug'], $pages),
+            'notice' => Session::getFlash('pages_success'),
+        ], (string)$page['title']);
+    }
+
+    /**
+     * @param array{text?: string, directives?: array} $parsed
+     * @return array{article: string, toc: array, noindex: bool}
+     */
+    private static function prepareArticle(
+        array $page,
+        string $source,
+        ?string $magic,
+        array $parsed,
+        bool $canEdit,
+        bool $isNotFound,
+        string $missingPath
+    ): array {
         $toc = [];
-        $text = self::pagesDirectiveText((string)($parsed['text'] ?? $page['body']), $parsed);
-        if (Format::isNomenCode((string)$page['body'], $parsed)) {
+        $text = self::pagesDirectiveText((string)($parsed['text'] ?? $source), $parsed);
+        $isNomenCode = Format::isNomenCode($source, $parsed);
+        if ($isNomenCode) {
             $article = NomenCode::render($text, ['slug' => (string)$page['slug']]);
             $toc = method_exists(NomenCode::class, 'outline')
                 ? NomenCode::outline($text, ['slug' => (string)$page['slug']])
@@ -189,27 +282,11 @@ class Controller
                 . t('Create this page') . '</a></p>';
         }
 
-        $isMain = (string)$page['slug'] === Store::MAIN_PAGE_SLUG;
-        $base = Plugin::basePath();
-
-        self::render('page', [
-            'page' => $page,
-            'pages' => $pages,
-            'nav' => $nav,
-            'base' => $base,
-            'isAdmin' => Settings::isAdmin(),
-            'canEdit' => $canEdit,
-            'canDelete' => $canDelete,
-            'canViewHistory' => $canViewHistory,
+        return [
             'article' => $article,
             'toc' => $toc,
-            'panes' => self::hiddenPanes(),
-            'crumbs' => $isMain ? [['label' => t('Docs'), 'href' => $base]] : Nav::crumbs($page, $base),
-            'pager' => $isNotFound || $isMain
-                ? ['prev' => null, 'next' => null]
-                : Nav::pager($nav, (string)$page['slug'], $pages),
-            'notice' => Session::getFlash('pages_success'),
-        ], (string)$page['title']);
+            'noindex' => IndexPolicy::resolve($page, $magic, $isNotFound, $isNomenCode ? 'nomencode' : 'markdown'),
+        ];
     }
 
     private const PAGES_TOKEN = 'NOMENPAGESLISTTOKEN';
@@ -311,6 +388,7 @@ class Controller
     private static function renderMissing(string $path, bool $docsPath): void
     {
         http_response_code(404);
+        self::$noindexActive = true;
 
         $path = trim($path, '/');
         $base = Plugin::basePath();
@@ -344,6 +422,9 @@ class Controller
             'canDelete' => false,
             'canViewHistory' => false,
             'article' => $article,
+            'chunked' => false,
+            'chunkUrl' => '',
+            'chunkNext' => null,
             'toc' => [],
             'panes' => self::hiddenPanes(),
             'crumbs' => [['label' => t('Docs'), 'href' => $base]],

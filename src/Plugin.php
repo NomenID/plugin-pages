@@ -38,6 +38,7 @@ class Plugin
         Plugins::route('GET', $base . '/sitemap.xml', [Controller::class, 'sitemap']);
         Plugins::route('GET', $base . '/assets/pages', [Controller::class, 'css']);
         Plugins::route('GET', $base . '/-/search', [Controller::class, 'search'], ['auth']);
+        Plugins::route('GET', $base . '/-/chunk/{slug:.*}', [Controller::class, 'chunk']);
         Plugins::route('POST', $base . '/-/review/{rev:\d+}', [Controller::class, 'review'], ['auth', 'admin']);
         Plugins::route('GET', $base . '/{slug:.*}/history', [Controller::class, 'history']);
         Plugins::route('GET', $base . '/{slug:.*}/history/{rev:\d+}', [Controller::class, 'revision']);
@@ -60,6 +61,9 @@ class Plugin
 
         Plugins::command('pages:sync', [Store::class, 'sync'], '把 content/ 里还没进库的文档页导入');
         Plugins::command('pages:import', [Store::class, 'importCommand'], '从目录导入 Markdown：pages:import <目录> [--prefix=local-docs]');
+
+        // 页面级 noindex 由 Controller 决定，这里接核心的 meta.robots 钩子
+        Hooks::add('meta.robots', [Controller::class, 'metaRobots'], 10, 'pages');
 
         // 站点其它地址没命中时也走 404 页面；静态资源和接口在 Controller 里过滤掉
         Hooks::add('route.not_found', [Controller::class, 'siteNotFound'], 10, 'pages');

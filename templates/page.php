@@ -10,7 +10,7 @@
 use Nomen\Plugin\Pages\Menu;
 use Nomen\Plugin\Pages\Nav;
 
-/** @var array $page @var array $pages @var array $nav @var string $base @var bool $isAdmin @var bool $canEdit @var bool $canDelete @var bool $canViewHistory @var string $article @var string|null $notice @var array $toc @var array $crumbs @var array{prev:?array,next:?array} $pager @var array{nav:bool,toc:bool} $panes */
+/** @var array $page @var array $pages @var array $nav @var string $base @var bool $isAdmin @var bool $canEdit @var bool $canDelete @var bool $canViewHistory @var string $article @var bool $chunked @var string $chunkUrl @var int|null $chunkNext @var string|null $notice @var array $toc @var array $crumbs @var array{prev:?array,next:?array} $pager @var array{nav:bool,toc:bool} $panes */
 $current = (string)$page['slug'];
 $hasNav = $nav !== [];
 $hasToc = $toc !== [];
@@ -85,7 +85,7 @@ $layout = 'docs-layout'
             <div class="docs-notice"><?= htmlspecialchars((string)$notice) ?></div>
         <?php endif; ?>
 
-        <div class="docs-body"><?= $article ?></div>
+        <div class="docs-body"<?php if ($chunked): ?> data-docs-chunks data-chunk-url="<?= htmlspecialchars($chunkUrl) ?>" data-chunk-next="<?= (int)$chunkNext ?>"<?php endif; ?>><?= $article ?><?php if ($chunked): ?><div class="docs-chunk-sentinel" aria-hidden="true"><span class="docs-chunk-sentinel__loading"><?= htmlspecialchars(t('Loading…')) ?></span></div><?php endif; ?></div>
 
         <?php if ($pager['prev'] !== null || $pager['next'] !== null): ?>
             <nav class="docs-pager" aria-label="<?= htmlspecialchars(t('Docs')) ?>">

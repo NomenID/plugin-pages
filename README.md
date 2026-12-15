@@ -106,6 +106,7 @@ Pages 是独立项目，不属于 Nomen 本体，按 Apache-2.0 单独发布：
   现算并缓存同样时长。
 - 站点根部的 `/sitemap.xml` 由 Nomen 核心提供，会指向这份文档 sitemap；`/robots.txt` 也已经
   指向 `/sitemap.xml`。
+- 正文声明 noindex 的页面不会出现在 sitemap 里。
 
 ## 侧边栏
 
@@ -177,6 +178,26 @@ NomenCode 的 `::` 标题、`{}` 行内、`::table` 表格、`::html` 安全 HTM
 正文上方还有一行**面包屑**（文档 / 目录 / 当前页），正文末尾是**上一页 / 下一页**——顺序跟着侧边栏走，
 没挂侧边栏的页面按同目录的排序排。
 
+## 大文档分块
+
+渲染后的正文超过 48 KB 时，按顶层 h2 章节切成大约 48 KB 的块：首屏只输出第一块，滚到页尾附近再取下一块接上；右侧目录和 `#锚点` 链接指向还没加载的章节时，会先把对应的块取下来再跳转。小页面不分块，输出和以前一样。
+
+分块接口是 `base_path + '/-/chunk/<slug>?chunk=N'`，返回 `{"html":"…","next":2}`，最后一块的 `next` 是 `null`。章节本身超过上限时继续按顶层块切；切不开的单个大块保持整块。
+
+## noindex
+
+在正文里写 `__NOINDEX__`（代码块、`<offnomen>` 等不解析内容里的不算），页面 head 会带 `noindex`，并且不进 sitemap。写 `__INDEX__` 明确要求收录；两个都写时 `__NOINDEX__` 优先。草稿和 404 页面默认也是 noindex。
+
+其他插件可以挂 `pages.noindex` 过滤器接管结果：
+
+```php
+Hooks::add('pages.noindex', static function (bool $noindex, array $page, array $context): bool {
+    return $page['slug'] === 'internal/notes' || $noindex;
+});
+```
+
+`$context` 带 `magic`（`noindex` / `index` / `null`）、`isNotFound`、`slug` 和 `format`（渲染时为 `markdown` / `nomencode`，sitemap 判定时可能为 `null`）。返回 `true` 强制 noindex，返回 `false` 放行，返回 `null` 或原值保持原判断。核心的 `meta.robots` 钩子照常生效，Pages 只是把自己的结果加进去。
+
 ## 模板
 
 `templates/` 下的已发布页面可以直接当 NomenCode 模板用。比如建一个地址为 `templates/notice` 的页面：
@@ -235,6 +256,7 @@ NomenCode 的 `::` 标题、`{}` 行内、`::table` 表格、`::html` 安全 HTM
 | `pages.content.saved` | run | `pageId`, `data`, `isNew`, `userId` | 保存 / 批准后 |
 | `pages.content.deleted` | run | `pageId`, `page`, `userId` | 删除前 |
 | `pages.admin.editor.extras` | filter | `html`, `page` | 编辑器底部，可加自定义字段说明 |
+| `pages.noindex` | filter | `noindex`, `page`, `context` | 页面索引策略判定，返回 bool 覆盖 |
 
 ## 机器人密钥
 
