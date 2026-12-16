@@ -20,11 +20,11 @@ class Content
     /**
      * @return array{status: string, page_id: int, revision_id: int, page: ?array}
      */
-    public static function save(?array $existing, array $data, int $userId, string $note = '', ?string $action = null): array
+    public static function save(?array $existing, array $data, int $userId, string $note = '', ?string $action = null, bool $skipReview = false): array
     {
         $isNew = $existing === null;
         $action ??= $isNew ? 'create' : 'update';
-        $review = Settings::needsReview($userId);
+        $review = !$skipReview && Settings::needsReview($userId);
         $data = Hooks::filter('pages.content.before_save', $data, $existing, $isNew);
 
         if ($isNew) {

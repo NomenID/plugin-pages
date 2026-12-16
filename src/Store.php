@@ -531,7 +531,7 @@ class Store
     public static function userName(int $userId): string
     {
         if ($userId <= 0) {
-            return 'Guest';
+            return '';
         }
 
         $stmt = self::db()->prepare('SELECT username FROM users WHERE id = :id LIMIT 1');
@@ -1220,7 +1220,7 @@ class Store
      * 从目录导入 Markdown：`install.md` → `<prefix>/install`，
      * 目录根的 README.md → `<prefix>/index`。只补缺，不覆盖库里改过的页面。
      */
-    public static function import(string $dir, string $prefix, bool $update = false): int
+    public static function import(string $dir, string $prefix, bool $update = false, int $userId = 0): int
     {
         $base = realpath($dir);
         if ($base === false || !is_dir($base)) {
@@ -1261,36 +1261,37 @@ class Store
             }
 
             $hasSort = isset($meta['sort']) && $meta['sort'] !== '';
-            $params = [
-                ':slug' => $slug,
-                ':title' => $title,
-                ':summary' => trim((string)($meta['summary'] ?? '')),
-                ':body' => $body,
-                ':sort_order' => (int)($meta['sort'] ?? 0),
-            ];
-
-            if ($update && self::find($slug, true) !== null) {
-                // 文件里没写 sort 就别动站内排好的顺序
-                $sql = 'UPDATE pages SET title = :title, summary = :summary, body = :body'
-                    . ($hasSort ? ', sort_order = :sort_order' : '')
-                    . ', updated_at = NOW() WHERE slug = :slug';
-                if (!$hasSort) {
-                    unset($params[':sort_order']);
-                }
-                $stmt = self::db()->prepare($sql);
-                $stmt->execute($params);
-                $inserted += $stmt->rowCount();
+            // 页面存在就跳过，--update 才覆盖；两边都走 Content::save()，历史记录才有出处
+            $existing = self::find($slug, true);
+            if ($existing !== null && !$update) {
                 continue;
             }
 
-            $stmt = self::db()->prepare(
-                Database::dialectFor(self::db())->insertIgnore(
-                    'INSERT IGNORE INTO pages (slug, title, summary, body, status, sort_order)
-                     VALUES (:slug, :title, :summary, :body, 1, :sort_order)'
-                )
-            );
-            $stmt->execute($params);
-            $inserted += $stmt->rowCount();
+            $data = [
+                'slug' => $slug,
+                'title' => $title,
+                'summary' => trim((string)($meta['summary'] ?? '')),
+                'body' => $body,
+                // 文件里没写 sort 就别动站内排好的顺序；新建页面保持原来的 status=1
+                'status' => $existing !== null ? (int)$existing['status'] : 1,
+                'sort_order' => $hasSort
+                    ? (int)($meta['sort'] ?? 0)
+                    : ($existing !== null ? (int)$existing['sort_order'] : 0),
+            ];
+
+            if ($existing !== null) {
+                $unchanged = $data['title'] === (string)$existing['title']
+                    && $data['summary'] === (string)$existing['summary']
+                    && $data['body'] === (string)$existing['body']
+                    && $data['sort_order'] === (int)$existing['sort_order'];
+                if ($unchanged) {
+                    continue;
+                }
+            }
+
+            // CLI 导入不进待审队列（原来是直接写库）；操作者由命令的 --user 决定
+            Content::save($existing, $data, $userId, '导入：' . trim($prefix, '/'), null, true);
+            $inserted++;
         }
 
         if ($inserted > 0) {
@@ -1338,7 +1339,7 @@ class Store
         );
     }
 
-    /** bin/nomen plugins pages:import <目录> [--prefix=local-docs] [--update] */
+    /** bin/nomen plugins pages:import <目录> [--prefix=local-docs] [--update] [--user=<用户名或 id>] */
     public static function importCommand(): int
     {
         $argv = $_SERVER['argv'] ?? [];
@@ -1353,9 +1354,17 @@ class Store
         $dir = '';
         $prefix = 'local-docs';
         $update = false;
+        $userId = 0;
         foreach ($args as $arg) {
             if (str_starts_with($arg, '--prefix=')) {
                 $prefix = substr($arg, 9);
+            } elseif (str_starts_with($arg, '--user=')) {
+                $value = trim(substr($arg, 7));
+                $userId = self::importOperatorId($value);
+                if ($userId <= 0) {
+                    fwrite(STDERR, '找不到用户：' . $value . PHP_EOL);
+                    return 1;
+                }
             } elseif ($arg === '--update') {
                 $update = true;
             } elseif (!str_starts_with($arg, '-')) {
@@ -1364,11 +1373,11 @@ class Store
         }
 
         if ($dir === '') {
-            fwrite(STDERR, '用法：php bin/nomen plugins pages:import <目录> [--prefix=local-docs] [--update]' . PHP_EOL);
+            fwrite(STDERR, '用法：php bin/nomen plugins pages:import <目录> [--prefix=local-docs] [--update] [--user=<用户名或 id>]' . PHP_EOL);
             return 1;
         }
 
-        $count = self::import($dir, $prefix, $update);
+        $count = self::import($dir, $prefix, $update, $userId);
         if ($count < 0) {
             fwrite(STDERR, '目录不存在：' . $dir . PHP_EOL);
             return 1;
@@ -1377,5 +1386,22 @@ class Store
         echo '导入 ' . $count . ' 篇（前缀 ' . trim($prefix, '/') . '）' . PHP_EOL;
 
         return 0;
+    }
+
+    private static function importOperatorId(string $value): int
+    {
+        if ($value === '') {
+            return 0;
+        }
+        $db = self::db();
+        if (ctype_digit($value)) {
+            $stmt = $db->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
+            $stmt->execute([(int)$value]);
+        } else {
+            $stmt = $db->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+            $stmt->execute([$value]);
+        }
+
+        return (int)($stmt->fetchColumn() ?: 0);
     }
 }

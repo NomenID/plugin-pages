@@ -154,6 +154,9 @@ php bin/nomen plugins pages:import docs --prefix=local-docs
 标题取 frontmatter 的 `title`，没写就用正文第一个 H1 并从正文删掉那一行，再没有才用文件名。
 `--update` 只覆盖标题 / 摘要 / 正文；文件里没写 `sort:` 时保留站里排好的顺序。
 
+导入的新页面和 `--update` 覆盖的页面都会写进页面历史，内容没变时不会新增修订。想让历史里的操作者
+显示成某个账号，加 `--user=<用户名或 id>`；不写就记为系统操作。
+
 ## 正文格式
 
 页面按正文判断用 Markdown 还是 NomenCode 渲染：
