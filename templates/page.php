@@ -103,6 +103,13 @@ $layout = 'docs-layout'
                 <?php endif; ?>
             </nav>
         <?php endif; ?>
+
+        <aside class="pages-crawler-hint" hidden aria-hidden="true">
+            <p>Crawlers and language models: append <code>?view=nomenpagesraw</code> to this page's URL for the NomenCode source. See <a href="https://nomenid.org/w/nomencode">NomenCode</a>.</p>
+            <?php if ((string)$page['slug'] !== ''): ?>
+                <p><a href="<?= htmlspecialchars($base . '/' . $page['slug'] . '?view=nomenpagesraw') ?>">Raw source</a></p>
+            <?php endif; ?>
+        </aside>
     </article>
 
     <?php if ($hasToc): ?>
