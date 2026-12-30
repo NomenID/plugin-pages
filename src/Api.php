@@ -13,16 +13,29 @@ use Nomen\Src\Api as CoreApi;
 use Nomen\Src\Brand;
 
 /**
- * 把文档页面接到 /nomen-api：list=allpages、prop=info、prop=content。
+ * 把文档页面接到 /nomen-api：list=allpages、prop=info、prop=content、prop=revisions。
  * 草稿默认不出去，带 drafts=1 时要管理员。
  */
 final class Api
 {
     public static function boot(): void
     {
-        CoreApi::list('allpages', [self::class, 'allPages'], 'public', '列出文档页面（limit / offset / drafts）');
-        CoreApi::prop('info', [self::class, 'info'], 'public', '页面元信息（titles / drafts）');
-        CoreApi::prop('content', [self::class, 'content'], 'public', '页面正文，Markdown 原文（titles / drafts）');
+        CoreApi::list('allpages', [self::class, 'allPages'], 'public', 'List pages (limit / offset / drafts)', [
+            'limit' => 'Maximum number of pages (1-500, default 50)',
+            'offset' => 'Number of pages to skip (default 0)',
+            'drafts' => '1 to include drafts; requires an administrator',
+        ]);
+        CoreApi::prop('info', [self::class, 'info'], 'public', 'Page metadata (titles / drafts)', [
+            'drafts' => '1 to include drafts; requires an administrator',
+        ]);
+        CoreApi::prop('content', [self::class, 'content'], 'public', 'Page body and content model (titles / drafts)', [
+            'drafts' => '1 to include drafts; requires an administrator',
+        ]);
+        CoreApi::prop('revisions', [self::class, 'revisions'], 'public', 'Page history (limit / offset / content)', [
+            'limit' => 'Maximum number of revisions per page (1-100, default 20)',
+            'offset' => 'Number of revisions to skip (default 0)',
+            'content' => '1 to include each revision body and content model',
+        ]);
     }
 
     public static function allPages(array $params): array
@@ -84,9 +97,65 @@ final class Api
             if ($page !== null) {
                 $out[$slug] = [
                     'content' => (string)$page['body'],
-                    'contentmodel' => 'markdown',
+                    'contentmodel' => Format::detect((string)$page['body']),
                 ];
             }
+        }
+
+        return $out;
+    }
+
+    public static function revisions(array $titles, array $params): array
+    {
+        if (!Settings::canViewHistory() && !CoreApi::isAdmin()) {
+            CoreApi::error(403, 'permissiondenied', 'Page history is not public on this site.');
+        }
+
+        $limit = self::intParam($params, 'limit', 20, 1, 100);
+        $offset = self::intParam($params, 'offset', 0, 0, 1000000);
+        $withContent = (string)($params['content'] ?? '0') === '1';
+        $canEdit = CoreApi::isAdmin() || Settings::canEdit();
+
+        $out = [];
+        foreach ($titles as $slug) {
+            $page = Store::find($slug, $canEdit);
+            if ($page === null) {
+                continue;
+            }
+
+            $revisions = Store::revisions((int)$page['id']);
+            if (!$canEdit) {
+                $revisions = array_values(array_filter(
+                    $revisions,
+                    static fn(array $row): bool => (string)$row['review_status'] === 'approved'
+                ));
+            }
+
+            $total = count($revisions);
+            $items = [];
+            foreach (array_slice($revisions, $offset, $limit) as $revision) {
+                $item = [
+                    'id' => (int)$revision['id'],
+                    'title' => (string)$revision['title'],
+                    'summary' => (string)$revision['summary'],
+                    'note' => (string)$revision['note'],
+                    'action' => (string)$revision['action'],
+                    'editor' => (string)$revision['editor_name'],
+                    'created_at' => (string)$revision['created_at'],
+                    'review_status' => (string)$revision['review_status'],
+                ];
+                if ($withContent) {
+                    $item['content'] = (string)$revision['body'];
+                    $item['contentmodel'] = Format::detect((string)$revision['body']);
+                }
+                $items[] = $item;
+            }
+
+            $data = ['revisions' => $items];
+            if ($offset + $limit < $total) {
+                $data['continue'] = ['offset' => $offset + $limit];
+            }
+            $out[$slug] = $data;
         }
 
         return $out;
@@ -102,6 +171,7 @@ final class Api
                 . Plugin::basePath() . '/' . (string)$page['slug'],
             'status' => (int)($page['status'] ?? 1) === 1 ? 'published' : 'draft',
             'sort_order' => (int)($page['sort_order'] ?? 0),
+            'created_at' => (string)($page['created_at'] ?? ''),
             'updated_at' => (string)($page['updated_at'] ?? ''),
         ];
     }
