@@ -931,6 +931,7 @@ class Controller
                     'url'  => Plugin::basePath() . '/-/search',
                     'base' => Plugin::basePath() . '/',
                 ],
+                'startSource' => ($_GET['source'] ?? '') === '1',
             ]);
             $editorJs = \Nomen\Src\NomenCode\Editor::jsUrl();
             $editorCss = \Nomen\Src\NomenCode\Editor::cssUrl();
